@@ -61,6 +61,7 @@ zsh/
 │   ├── preview_skill.py
 │   ├── resolve_skills.py             # Parse and expand skill groups and skill names, and provide interfaces to manage groups
 │   ├── skill_engine/                 # Unified skill lifecycle management internal package
+│   ├── update_sudo_wrapper.py        # Notify KDE desktop notification bar when update requires sudo password
 │   └── zfl_lint.py
 ├── tests/                            # Automated unit test suite
 │   ├── test_display.py               # Unit tests for skill_engine._display utilities.
@@ -69,8 +70,10 @@ zsh/
 │   ├── test_manage_skills_facade.py  # Unit tests for manage_skills unified dispatch facade.
 │   ├── test_metadata_engine.py       # Unit tests for the ZFL Metadata Engine Module.
 │   ├── test_mount.py                 # Unit tests for skill_engine._mount.
+│   ├── test_preview_prefetch.py      # Tests for translation prefetching with progress bar and interrupt handling.
 │   ├── test_repo.py                  # Unit tests for skill_engine._repo.
-│   └── test_store.py                 # Unit tests for skill_engine._store.
+│   ├── test_store.py                 # Unit tests for skill_engine._store.
+│   └── test_update_sudo_wrapper.py
 ├── docs/                             # Technical design, core mechanics, and troubleshooting documentation
 │   ├── add_task.md                   # Non-blocking startup command and schedule scheduler.
 │   ├── aicp.md                       # AI context packaging, token estimation, and interactive `--exec` loop helper.
