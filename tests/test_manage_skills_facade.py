@@ -57,6 +57,30 @@ def test_facade_translate_all_routing():
         mock_fn.assert_called_once()
 
 
+def test_facade_translate_group_routing():
+    with patch("sys.argv", ["manage_skills.py", "--translate-group", "uncommon-sales-skills"]), \
+         patch("preview_skill.cmd_translate_group", return_value=0) as mock_fn:
+        ret = manage_skills.main()
+        assert ret == 0
+        mock_fn.assert_called_once_with(["uncommon-sales-skills"], manage_skills.IS_ZH)
+
+
+def test_facade_set_gemini_key_routing():
+    with patch("sys.argv", ["manage_skills.py", "--set-gemini-key", "--status"]), \
+         patch("preview_skill.cmd_set_gemini_key", return_value=0) as mock_fn:
+        ret = manage_skills.main()
+        assert ret == 0
+        mock_fn.assert_called_once_with(["--status"], manage_skills.IS_ZH)
+
+
+def test_facade_clear_gemini_key_routing():
+    with patch("sys.argv", ["manage_skills.py", "--clear-gemini-key"]), \
+         patch("preview_skill.cmd_clear_gemini_key", return_value=0) as mock_fn:
+        ret = manage_skills.main()
+        assert ret == 0
+        mock_fn.assert_called_once_with(manage_skills.IS_ZH)
+
+
 def test_facade_interactive_translate_routing():
     with patch("sys.argv", ["manage_skills.py", "--interactive-translate", "test-skill"]), \
          patch("preview_skill.cmd_force_translate", return_value=0) as mock_fn:

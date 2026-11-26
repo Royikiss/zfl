@@ -490,7 +490,7 @@ def install_skills_workflow(repo_input, specific_skills=None, branch=None, force
             from preview_skill import prefetch_translations
             installed_names = [s["name"] for s in selected_skills]
             prefetch_translations(installed_names, is_zh=True)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             pass
 
     return 0
@@ -1757,6 +1757,18 @@ def main():
     elif cmd in ("--translate-all", "translate-all"):
         import preview_skill
         return preview_skill.cmd_translate_all(IS_ZH)
+
+    elif cmd in ("--translate-group", "translate-group"):
+        import preview_skill
+        return preview_skill.cmd_translate_group(args, IS_ZH)
+
+    elif cmd in ("--set-gemini-key", "--gemini-key"):
+        import preview_skill
+        return preview_skill.cmd_set_gemini_key(args, IS_ZH)
+
+    elif cmd in ("--clear-gemini-key", "--rm-gemini-key"):
+        import preview_skill
+        return preview_skill.cmd_clear_gemini_key(IS_ZH)
 
     elif cmd == "--interactive-translate":
         import preview_skill

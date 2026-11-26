@@ -30,6 +30,7 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   mskill sync                       # 自动同步对齐 (全局模式下对齐 Git 元数据；项目下对齐 .skillsrc)
   mskill --reconcile / reconcile    # 扫描未登记的本地技能并与远程 Git 仓库对齐同步元数据
   mskill --translate-all
+  mskill --translate-group <group_name...>
   mskill -s / --group-set <分组名称> [--ordered] <技能列表...>
   mskill -r / --group-rm <分组名称>
   mskill -l / --group-list
@@ -54,6 +55,7 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   mskill --status                   # 查看已安装技能的版本 Commit 与来源
   mskill -b video-generator         # 解绑指定技能的远程 Git 关联 (转为本地自建技能)
   mskill --translate-all            # 一键批量拉取所有未翻译技能的中文译名与描述
+  mskill --translate-group startup  # 仅拉取指定分组内未翻译技能的中文译名与描述
 
 选项:
   -h, --help                        显示帮助信息
@@ -72,6 +74,9 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   dump, export                      导出当前项目技能依赖清单至 .skillsrc
   sync                              根据 .skillsrc 声明式一键安装并对齐当前项目技能
   --translate-all                   批量拉取全局未翻译技能的中文双语卡片
+  --translate-group <组名...>       批量拉取指定分组内未翻译技能的中文双语卡片（带进度条）
+  --set-gemini-key [--status]       交互式加密配置 Gemini API Key（或查看配置状态）
+  --clear-gemini-key                清除本地加密存储的 Gemini API Key
   -s, --group-set <组名> [--ordered] <技能...>
                                     创建或修改技能分组，加 --ordered 则将顺序标记为推荐调用顺序
   -r, --group-rm <组名>             删除指定的技能分组
@@ -99,6 +104,7 @@ Usage:
   mskill dump / export
   mskill sync
   mskill --translate-all
+  mskill --translate-group <group_name...>
   mskill -s / --group-set <group_name> [--ordered] <skills_list...>
   mskill -r / --group-rm <group_name>
   mskill -l / --group-list
@@ -123,6 +129,7 @@ Examples:
   mskill --status                   # View versions, commits, and source repositories
   mskill -b video-generator         # Unbind skill from remote Git tracking (convert to local)
   mskill --translate-all            # Batch pre-fetch Chinese translations for all skills
+  mskill --translate-group startup  # Batch pre-fetch Chinese translations for skills in 'startup' group
 
 Options:
   -h, --help                        Show help information
@@ -141,6 +148,9 @@ Options:
   dump, export                      Export project skills configuration to .skillsrc
   sync                              Declaratively install and mount skills from .skillsrc
   --translate-all                   Batch fetch Chinese translations for all skills
+  --translate-group <grp...>        Batch fetch Chinese translations for skills in specified group(s)
+  --set-gemini-key [--status]       Securely encrypt and store Gemini API Key (or check status)
+  --clear-gemini-key                Remove stored Gemini API Key
   -s, --group-set <grp> [--ordered] <skills...>
                                     Create or modify a skill group; --ordered marks sequence
   -r, --group-rm <grp>              Delete a specified skill group
@@ -196,6 +206,9 @@ _mskill() {
             'reconcile:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
             '--sync-manifest:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
             '--translate-all:批量拉取所有未翻译技能的中文译名'
+            '--translate-group:批量拉取指定分组内未翻译技能的中文译名'
+            '--set-gemini-key:交互式加密配置 Gemini API Key'
+            '--clear-gemini-key:清除本地加密存储的 Gemini API Key'
             '-s:创建或修改技能分组'
             '--group-set:创建或修改技能分组'
             '--ordered:标记技能列表顺序为推荐调用顺序 (与 -s 搭配使用)'
@@ -245,6 +258,9 @@ _mskill() {
             'reconcile:Scan and reconcile untracked skills with remote Git repos'
             '--sync-manifest:Scan and reconcile untracked skills with remote Git repos'
             '--translate-all:Batch pre-fetch Chinese translations'
+            '--translate-group:Batch pre-fetch Chinese translations for a skill group'
+            '--set-gemini-key:Securely encrypt and store Gemini API Key'
+            '--clear-gemini-key:Remove stored Gemini API Key'
             '-s:Create or modify a skill group'
             '--group-set:Create or modify a skill group'
             '--ordered:Mark skills sequence as recommended call order'
@@ -292,7 +308,7 @@ _mskill() {
             _describe -t project_skills "$desc_proj_skills" project_skills
             return
             ;;
-        -r|--group-rm)
+        -r|--group-rm|--translate-group|translate-group)
             local desc_groups="available groups"
             [[ "$lang" == zh* ]] && desc_groups="已有分组"
             _describe -t available_groups "$desc_groups" available_groups

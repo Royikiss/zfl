@@ -24,3 +24,7 @@
 
 # check_update reminder interval in days (default: 1):
 # export ZFL_CHECK_UPDATE_INTERVAL=3
+
+# Gemini AI translation for mskill: configure encrypted API key via `mskill --set-gemini-key`
+# Optional model override (default: gemini-4-hydrogen, thinkingLevel: low):
+# export ZFL_GEMINI_MODEL="gemini-4-hydrogen"
