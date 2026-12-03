@@ -27,6 +27,10 @@ from ._mount import (
     mount_skills_to_project, unlink_skills_from_project,
     eject_skills_in_project, export_project_manifest, read_project_manifest
 )
+from ._vibecode import (
+    VIBECODE_SKILL_NAME, VIBECODE_LEVELS, DEFAULT_LEVEL,
+    resolve_level, render_agents_block, upsert_agents_md, install_vibecode
+)
 
 __all__ = [
     "strip_ansi", "clean_item_id", "get_display_width", "pad_display",
@@ -45,5 +49,7 @@ __all__ = [
     "add_skills_to_group", "remove_skill_from_group", "remove_skill_from_all_groups",
     "get_project_skills_dir", "get_connected_skills",
     "mount_skills_to_project", "unlink_skills_from_project",
-    "eject_skills_in_project", "export_project_manifest", "read_project_manifest"
+    "eject_skills_in_project", "export_project_manifest", "read_project_manifest",
+    "VIBECODE_SKILL_NAME", "VIBECODE_LEVELS", "DEFAULT_LEVEL",
+    "resolve_level", "render_agents_block", "upsert_agents_md", "install_vibecode",
 ]

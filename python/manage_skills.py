@@ -43,6 +43,10 @@ from skill_engine._mount import (
     mount_skills_to_project, unlink_skills_from_project,
     eject_skills_in_project, export_project_manifest, read_project_manifest
 )
+from skill_engine._vibecode import (
+    VIBECODE_SKILL_NAME, VIBECODE_LEVELS, DEFAULT_LEVEL,
+    resolve_level, install_vibecode
+)
 
 def copy_skill_bundle(src_dir, dest_dir):
     """
@@ -1561,6 +1565,134 @@ def reconcile_manifest_workflow():
     return 0
 
 
+def _print_vibecode_help():
+    """Print bilingual usage and level table for vibecode_init."""
+    if IS_ZH:
+        print("用法: mskill vibecode_init [lite|standard|full] [目标目录] [--force|-f]")
+        print("\n可用档位:")
+        for lvl, meta in VIBECODE_LEVELS.items():
+            chain = " → ".join(meta["phases"])
+            default_tag = " (默认)" if lvl == DEFAULT_LEVEL else ""
+            print(f"  {pad_display(lvl, 10)} {pad_display(meta['zh'] + default_tag, 24)} {chain}")
+        print("\n别名: lite(small/s/小) | standard(medium/m/中) | full(large/l/大)")
+    else:
+        print("Usage: mskill vibecode_init [lite|standard|full] [target_dir] [--force|-f]")
+        print("\nAvailable levels:")
+        for lvl, meta in VIBECODE_LEVELS.items():
+            chain = " -> ".join(meta["phases"])
+            default_tag = " (default)" if lvl == DEFAULT_LEVEL else ""
+            print(f"  {pad_display(lvl, 10)} {pad_display(meta['en'] + default_tag, 34)} {chain}")
+        print("\nAliases: lite(small/s) | standard(medium/m) | full(large/l)")
+
+
+def vibecode_init_workflow(args):
+    """Initialize vibecoding-driven-dev skill and AGENTS.md workflow config in target dir."""
+    level = None
+    target = None
+    force = False
+
+    for arg in args:
+        if arg in ("-h", "--help"):
+            _print_vibecode_help()
+            return 0
+        if arg in ("-f", "--force"):
+            force = True
+            continue
+        resolved = resolve_level(arg)
+        if resolved is not None:
+            if level is not None:
+                if IS_ZH:
+                    c_print("1;31", f"[mskill] 错误: 重复指定档位参数 ({level} / {arg})。", file=sys.stderr)
+                else:
+                    c_print("1;31", f"[mskill] Error: Duplicate level argument ({level} / {arg}).", file=sys.stderr)
+                return 2
+            level = resolved
+            continue
+        if arg.startswith("-"):
+            if IS_ZH:
+                c_print("1;31", f"[mskill] 未知参数: {arg}", file=sys.stderr)
+            else:
+                c_print("1;31", f"[mskill] Unknown option: {arg}", file=sys.stderr)
+            return 2
+        if target is not None:
+            if IS_ZH:
+                c_print("1;31", f"[mskill] 错误: 多余的位置参数: {arg}", file=sys.stderr)
+            else:
+                c_print("1;31", f"[mskill] Error: Unexpected extra argument: {arg}", file=sys.stderr)
+            return 2
+        target = arg
+
+    target_root = os.path.abspath(os.path.expanduser(target if target is not None else os.getcwd()))
+    if not os.path.isdir(target_root):
+        if IS_ZH:
+            c_print("1;31", f"[mskill] 错误: 目标目录不存在或不是目录: {target_root}", file=sys.stderr)
+        else:
+            c_print("1;31", f"[mskill] Error: Target directory does not exist: {target_root}", file=sys.stderr)
+        return 1
+
+    home_dir = os.path.abspath(os.path.expanduser("~"))
+    if target_root == home_dir:
+        show_home_protection_warning()
+        return 1
+
+    if level is None:
+        level = DEFAULT_LEVEL
+        if IS_ZH:
+            c_print("0;33", f"ℹ 未指定档位，使用默认 {DEFAULT_LEVEL}（可选 lite/standard/full）")
+        else:
+            c_print("0;33", f"ℹ No level specified, using default '{DEFAULT_LEVEL}' (options: lite/standard/full)")
+
+    try:
+        res = install_vibecode(target_root, level, force=force)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        if IS_ZH:
+            c_print("1;31", f"[mskill] 初始化失败: {exc}", file=sys.stderr)
+        else:
+            c_print("1;31", f"[mskill] Initialization failed: {exc}", file=sys.stderr)
+        return 1
+
+    chain = " → ".join(res["phases"]) if IS_ZH else " -> ".join(res["phases"])
+    skill_action = res["skill_action"]
+    agents_action = res["agents_action"]
+
+    if IS_ZH:
+        c_print("1;36", f"\n[档位: {res['level']}] [流程: {chain}]")
+        c_print("0;90", "─" * 56)
+        skill_labels = {
+            "installed": ("1;32", "✓ 技能已复制"),
+            "overwritten": ("1;32", "✓ 技能已覆盖更新"),
+            "skipped": ("1;33", "• 技能目录已存在，已跳过复制（可加 --force 覆盖）"),
+        }
+        agents_labels = {
+            "created": ("1;32", "✓ AGENTS.md 已创建"),
+            "updated": ("1;32", "✓ AGENTS.md 区块已更新"),
+            "appended": ("1;32", "✓ AGENTS.md 已追加配置区块"),
+        }
+        s_color, s_msg = skill_labels[skill_action]
+        a_color, a_msg = agents_labels[agents_action]
+        c_print(s_color, f"  {s_msg}: {res['skill_dir']}")
+        c_print(a_color, f"  {a_msg}: {res['agents_path']}\n")
+    else:
+        c_print("1;36", f"\n[Level: {res['level']}] [Flow: {chain}]")
+        c_print("0;90", "─" * 56)
+        skill_labels = {
+            "installed": ("1;32", "✓ Skill copied"),
+            "overwritten": ("1;32", "✓ Skill overwritten"),
+            "skipped": ("1;33", "• Skill directory already exists, skipped (use --force to overwrite)"),
+        }
+        agents_labels = {
+            "created": ("1;32", "✓ AGENTS.md created"),
+            "updated": ("1;32", "✓ AGENTS.md block updated"),
+            "appended": ("1;32", "✓ AGENTS.md block appended"),
+        }
+        s_color, s_msg = skill_labels[skill_action]
+        a_color, a_msg = agents_labels[agents_action]
+        c_print(s_color, f"  {s_msg}: {res['skill_dir']}")
+        c_print(a_color, f"  {a_msg}: {res['agents_path']}\n")
+
+    return 0
+
+
 def is_in_home_dir():
     """Check if current working directory is user's home directory."""
     try:
@@ -1698,6 +1830,9 @@ def main():
             c_print("1;31", "Usage: manage_skills.py --copy <skills...>", file=sys.stderr)
             return 1
         return mount_project_skills(target_skills=args, copy_entity=True)
+
+    elif cmd in ("vibecode_init", "vibecode-init", "--vibecode-init"):
+        return vibecode_init_workflow(args)
 
     # 3. Interactive workflows (Called by FZF bindings)
     elif cmd == "--interactive-install":

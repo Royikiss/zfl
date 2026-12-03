@@ -73,7 +73,8 @@ zsh/
 │   ├── test_preview_prefetch.py      # Tests for translation prefetching with progress bar and interrupt handling.
 │   ├── test_repo.py                  # Unit tests for skill_engine._repo.
 │   ├── test_store.py                 # Unit tests for skill_engine._store.
-│   └── test_update_sudo_wrapper.py
+│   ├── test_update_sudo_wrapper.py
+│   └── test_vibecode.py              # Unit and facade tests for skill_engine._vibecode and vibecode_init.
 ├── docs/                             # Technical design, core mechanics, and troubleshooting documentation
 │   ├── add_task.md                   # Non-blocking startup command and schedule scheduler.
 │   ├── aicp.md                       # AI context packaging, token estimation, and interactive `--exec` loop helper.

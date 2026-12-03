@@ -26,7 +26,9 @@
    - 深度扫描当前项目与全局：检测并修复悬空死链（Broken Symlink）、损坏的技能目录、元数据完整度及系统 CLI 依赖可用性。
 6. **标准脚手架生成器 (`mskill new <name>`)**：
    - 一秒生成符合标准规范的技能骨架，包含标准 `SKILL.md`、双语模板、`scripts/` 与 `references/` 目录。
-7. **全功能 FZF 交互控制台与挂载状态感知**：
+7. **Vibecoding-Driven 工程化开发流初始化 (`mskill vibecode_init`)**：
+   - 将精简分目录的 `vibecoding-driven-dev` 技能（内含 `sdd/`、`ddd/`、`bdd/`、`tdd/`、`implement/` 独立指南与模板）完整复制至目标项目的 `.agents/skills/`，并在 `AGENTS.md` 中幂等写入/更新 `<!-- vibecode:begin -->` 区块，按项目规模（`lite` / `standard` / `full`）锁定开发阶段。
+8. **全功能 FZF 交互控制台与挂载状态感知**：
    - **穿透式分组智能搜索**：搜索时自动穿透并直接检索各组内部的所有技能，搜索结果优先以展开模式展示该技能所属的分组内容及匹配统计（如 `(2 个匹配)`），一目了然。
    - **项目挂载状态胶囊**：技能行直观显示 `[🔗软链]` 或 `[📄拷贝]`；分组行显示 `[🔗:xx%, 📦:xx%]` 占比徽标（全是连接显示蓝色，全是下载拷贝显示绿色，两者兼有显示黄色），告别盲选。
    - **标识名与中文别名解耦**：分组具备 CLI 标识名与 UI 展示别名（如 `[分组: Anthropic 官方技能库]`），在多列流线型排版中与技能中文译名保持严密列对齐。
@@ -141,6 +143,21 @@ mskill -v
 mskill --translate-all
 ```
 
+### 8. 初始化 Vibecoding-Driven 开发流 (`vibecode_init`)
+```bash
+# 小项目 / 脚本：sdd → tdd → implement
+mskill vibecode_init lite
+
+# 业务功能模块（默认）：sdd → bdd → tdd → implement
+mskill vibecode_init
+
+# 复杂 / 多模块系统（指定目标目录）：sdd → ddd → bdd → tdd → implement
+mskill vibecode_init full ./my-app
+
+# 覆盖已存在的技能目录并更新 AGENTS.md 档位
+mskill vibecode_init standard --force
+```
+
 ---
 
 ## 🏗️ 系统三层架构设计规范 (Architecture Foundation)
@@ -184,6 +201,7 @@ flowchart TD
 3. **下沉核心领域引擎 (`python/skill_engine/`)**：
    - **`_groups.py`（分组管理引擎）**：负责分组 CRUD、有序/无序属性维护、混合技能/分组目标展开解析（`resolve_group_targets`）及 Tab 补全数据格式化。
    - **`_mount.py`（项目挂载引擎）**：负责向上回溯定位 Git 根目录、软链接与实体副本挂载、原地脱壳（`eject`）、安全解绑（`unlink`）与 `.skillsrc` 声明式清单导出与对齐。
+   - **`_vibecode.py`（Vibecoding 初始化引擎）**：负责打包复制内置精简版 `vibecoding-driven-dev` 技能，并按 `lite` / `standard` / `full` 档位幂等更新目标项目的 `AGENTS.md`。
    - **`_store.py`（数据存储引擎）**：负责所有全局配置与清单的原子安全持久化（Atomic Write）。
    - **`_display.py`（终端渲染引擎）**：封装现代流线型无框排版规范与宽字符（CJK）真实视觉宽度精确对齐算法。
 

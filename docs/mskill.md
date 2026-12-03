@@ -27,7 +27,9 @@
    - Diagnoses and repairs broken symlinks, checks `SKILL.md` integrity, and verifies required system CLI tools.
 6. **Standard Skill Scaffold Generator (`mskill new <name>`)**:
    - Generates compliant skill templates with standard frontmatter, bilingual templates, `scripts/`, and `references/`.
-7. **Interactive FZF Console with Mount Status Awareness**:
+7. **Vibecoding-Driven Workflow Initializer (`mskill vibecode_init`)**:
+   - Copies the streamlined `vibecoding-driven-dev` skill (with isolated `sdd/`, `ddd/`, `bdd/`, `tdd/`, `implement/` directories) into `<target>/.agents/skills/` and idempotently writes/updates a managed `<!-- vibecode:begin -->` block in `AGENTS.md` tailored to project scale (`lite`, `standard`, `full`).
+8. **Interactive FZF Console with Mount Status Awareness**:
    - **Hierarchical Drill-Down Search**: Searches directly through all skills within groups, prioritizing parent group display and rendering matched items in expanded mode with match statistics (e.g. `(2 matched)`).
    - **Mount Badges**: Visually shows `[🔗linked]`, `[📄copied]`, or `[🔗:xx%, 📦:xx%]` percentage badges.
    - **Decoupled Group Identifiers & Display Titles**: Supports distinct CLI keys (e.g. `group:dev`) and human-readable aliases (e.g. `[Group: Daily Development Collaboration]`), keeping rigorous column alignment.
@@ -142,6 +144,21 @@ mskill -v
 mskill --translate-all
 ```
 
+### 8. Vibecoding-Driven Workflow Initialization (`vibecode_init`)
+```bash
+# Initialize lite workflow for small project / script (sdd -> tdd -> implement)
+mskill vibecode_init lite
+
+# Initialize standard workflow (default: sdd -> bdd -> tdd -> implement)
+mskill vibecode_init
+
+# Initialize full workflow for complex system into target directory (sdd -> ddd -> bdd -> tdd -> implement)
+mskill vibecode_init full ./my-app
+
+# Overwrite existing skill directory if already present
+mskill vibecode_init standard --force
+```
+
 ---
 
 ## 🏗️ System Architecture Design & Guidelines (Architecture Foundation)
@@ -185,6 +202,7 @@ flowchart TD
 3. **Core Domain Engines (`python/skill_engine/`)**:
    - **`_groups.py`**: Manages group CRUD, ordered sequence tracking, bidirectional target resolution (`resolve_group_targets`), and Zsh tab completion generation.
    - **`_mount.py`**: Handles root discovery, symlinks, physical copies, in-place ejection (`eject`), safe unlinking (`unlink`), and declarative `.skillsrc` alignment.
+   - **`_vibecode.py`**: Manages `vibecoding-driven-dev` asset copying and idempotent `AGENTS.md` workflow block rendering/upserting (`lite` / `standard` / `full`).
    - **`_store.py`**: Handles atomic JSON persistence.
    - **`_display.py`**: Encapsulates modern streamlined layout rendering and CJK visual width alignment.
 

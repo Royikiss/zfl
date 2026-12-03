@@ -1,7 +1,7 @@
 #? name: mskill
 #? description: Manage, install, discover, package, update, and selectively link or copy AI Agent skills
 #? author: Royi
-#? version: 1.4.0
+#? version: 1.5.0
 #? deps: python3
 #? usage: mskill [options] [skill_name/group_name...]
 #? example: mskill -c startup
@@ -28,6 +28,7 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   mskill --unlink-all
   mskill dump / export
   mskill sync                       # 自动同步对齐 (全局模式下对齐 Git 元数据；项目下对齐 .skillsrc)
+  mskill vibecode_init [lite|standard|full] [目标目录] [--force]
   mskill --reconcile / reconcile    # 扫描未登记的本地技能并与远程 Git 仓库对齐同步元数据
   mskill --translate-all
   mskill --translate-group <group_name...>
@@ -48,6 +49,8 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   mskill --unlink-all               # 解挂当前项目引入的全部技能
   mskill dump                       # 将当前项目的技能依赖与挂载模式导出为 .skillsrc
   mskill sync                       # 团队/多机协作：根据 .skillsrc 自动安装并对齐所有项目技能
+  mskill vibecode_init lite         # 初始化小项目 Vibecoding 流程并写入 AGENTS.md
+  mskill vibecode_init full ./my-app # 初始化复杂系统 Vibecoding 流程到指定目录
   mskill -i /path/to/local-dir      # 直接从本地文件夹打包导入自建技能并纳管
   mskill -i anthropics/quickstarts  # 从 GitHub 仓库自动识别并打包下载技能 (支持 @tag / #branch)
   mskill -u video-generator         # 检查并更新指定技能至最新版本
@@ -73,6 +76,7 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   --unlink-all                      从当前项目中移除所有技能
   dump, export                      导出当前项目技能依赖清单至 .skillsrc
   sync                              根据 .skillsrc 声明式一键安装并对齐当前项目技能
+  vibecode_init [档位] [目录]       初始化 Vibecoding 开发方式技能并写入 AGENTS.md (lite/standard/full)
   --translate-all                   批量拉取全局未翻译技能的中文双语卡片
   --translate-group <组名...>       批量拉取指定分组内未翻译技能的中文双语卡片（带进度条）
   --set-gemini-key [--status]       交互式加密配置 Gemini API Key（或查看配置状态）
@@ -103,6 +107,7 @@ Usage:
   mskill --unlink-all
   mskill dump / export
   mskill sync
+  mskill vibecode_init [lite|standard|full] [target_dir] [--force]
   mskill --translate-all
   mskill --translate-group <group_name...>
   mskill -s / --group-set <group_name> [--ordered] <skills_list...>
@@ -122,6 +127,8 @@ Examples:
   mskill --unlink-all               # Unlink all skills from current project
   mskill dump                       # Export project skills specification to .skillsrc
   mskill sync                       # Align and auto-install skills according to .skillsrc
+  mskill vibecode_init lite         # Initialize lite Vibecoding workflow and update AGENTS.md
+  mskill vibecode_init full ./my-app # Initialize full Vibecoding workflow in target directory
   mskill -i /path/to/local-dir      # Import and manage local directory as a skill
   mskill -i anthropics/quickstarts  # Auto-discover from GitHub (supports @tag / #branch)
   mskill -u video-generator         # Check and update specified skill
@@ -147,6 +154,7 @@ Options:
   --unlink-all                      Unlink all skills from current project
   dump, export                      Export project skills configuration to .skillsrc
   sync                              Declaratively install and mount skills from .skillsrc
+  vibecode_init [level] [dir]       Initialize Vibecoding workflow skill and AGENTS.md (lite/standard/full)
   --translate-all                   Batch fetch Chinese translations for all skills
   --translate-group <grp...>        Batch fetch Chinese translations for skills in specified group(s)
   --set-gemini-key [--status]       Securely encrypt and store Gemini API Key (or check status)
@@ -202,6 +210,8 @@ _mskill() {
             '--unlink-all:从当前项目中移除所有技能'
             'dump:导出当前项目技能依赖清单至 .skillsrc'
             'sync:自动同步对齐 (项目内按 .skillsrc 对齐；全局对齐 Git 来源元数据)'
+            'vibecode_init:初始化 Vibecoding 开发方式技能并写入 AGENTS.md'
+            'vibecode-init:初始化 Vibecoding 开发方式技能并写入 AGENTS.md'
             '--reconcile:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
             'reconcile:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
             '--sync-manifest:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
@@ -254,6 +264,8 @@ _mskill() {
             'dump:Export project skills specification to .skillsrc'
             'export:Export project skills specification to .skillsrc'
             'sync:Sync project skills via .skillsrc or reconcile global Git metadata'
+            'vibecode_init:Initialize Vibecoding workflow skill and AGENTS.md'
+            'vibecode-init:Initialize Vibecoding workflow skill and AGENTS.md'
             '--reconcile:Scan and reconcile untracked skills with remote Git repos'
             'reconcile:Scan and reconcile untracked skills with remote Git repos'
             '--sync-manifest:Scan and reconcile untracked skills with remote Git repos'
@@ -318,6 +330,27 @@ _mskill() {
             local desc_groups="existing groups"
             [[ "$lang" == zh* ]] && desc_groups="已有分组(可选)"
             _describe -t available_groups "$desc_groups" available_groups
+            return
+            ;;
+        vibecode_init|vibecode-init|--vibecode-init|lite|standard|full)
+            local -a levels
+            local desc_levels="vibecode levels"
+            if [[ "$lang" == zh* ]]; then
+                desc_levels="开发流程档位"
+                levels=(
+                    'lite:小项目/脚本 (sdd→tdd→实现)'
+                    'standard:业务功能模块 (sdd→bdd→tdd→实现)'
+                    'full:复杂/多模块系统 (sdd→ddd→bdd→tdd→实现)'
+                )
+            else
+                levels=(
+                    'lite:Small project / script (sdd->tdd->implement)'
+                    'standard:Business module (sdd->bdd->tdd->implement)'
+                    'full:Complex multi-module system (sdd->ddd->bdd->tdd->implement)'
+                )
+            fi
+            _describe -t levels "$desc_levels" levels
+            _files -/
             return
             ;;
     esac
