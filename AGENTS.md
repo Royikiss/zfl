@@ -9,7 +9,6 @@
 **ZFL (Zsh Function Library)** 是一个高性能、模块化的 Zsh 配置与函数库。在保留极速 shell 启动的同时，支持以下关键特性：
 - **零延迟启动**：利用函数桩懒加载与补全懒加载代理机制，确保初始化只做桩注册，零文件加载开销。
 - **非阻塞启动**：利用独立文件描述符（FD 3）隔离读取并执行后台启动任务，保证终端启动期间交互无卡顿。
-- **AI 协作友好**：内置 `aicp` 协作工具，方便打包项目上下文并交互式应用 unified diff 补丁。
 - **静态质量防御**：内置 `zfl lint` 静态分析机制与 GitHub Actions 自动化门禁，杜绝全局泄漏与描述符污染。
 
 ---
@@ -28,7 +27,7 @@
   - 新增管理工具 [zfl.zsh](file:///home/royi/.config/zsh/functions/zfl.zsh)（支持 list、info、check、lint 子命令及补全）。
 - **[custom_functions/](file:///home/royi/.config/zsh/custom_functions/)**：用户本地私有函数目录。
   - 此目录在 `.gitignore` 中被忽略，用于用户存放个人的自定义非公开脚本，防止 Git 合并冲突。
-- **[python/](file:///home/royi/.config/zsh/python/)**：跨语言辅助脚本，如 [metadata_engine.py](file:///home/royi/.config/zsh/python/metadata_engine.py)（单一真实源元数据引擎）、[zfl_lint.py](file:///home/royi/.config/zsh/python/zfl_lint.py)（静态代码质检分析）、[aicp_context.py](file:///home/royi/.config/zsh/python/aicp_context.py) 与技能管理子系统。内置 [skill_engine/](file:///home/royi/.config/zsh/python/skill_engine/) 共享包提供统一技能生命周期、存储与终端排版能力。
+- **[python/](file:///home/royi/.config/zsh/python/)**：跨语言辅助脚本，如 [metadata_engine.py](file:///home/royi/.config/zsh/python/metadata_engine.py)（单一真实源元数据引擎）、[zfl_lint.py](file:///home/royi/.config/zsh/python/zfl_lint.py)（静态代码质检分析）与技能管理子系统。内置 [skill_engine/](file:///home/royi/.config/zsh/python/skill_engine/) 共享包提供统一技能生命周期、存储与终端排版能力。
 - **[tests/](file:///home/royi/.config/zsh/tests/)**：自动化单元测试套件，通过 pytest 验证终端对齐、Git 解析与数据持久化逻辑。
 - **[docs/](file:///home/royi/.config/zsh/docs/)**：框架核心机制的技术设计与避坑文档。
 - **[automation/](file:///home/royi/.config/zsh/automation/)**：AI 编程自动化检测与同步脚本目录。

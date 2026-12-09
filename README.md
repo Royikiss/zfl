@@ -1,6 +1,6 @@
 # ZFL (Zsh Function Library)
 
-ZFL is a high-performance, modular configuration and function library for Zsh. While maintaining instant shell startup speeds (zero file-loading delay), it features non-blocking startup task scheduling, an AI-assisted development context packager, update detection, and various system utilities.
+ZFL is a high-performance, modular configuration and function library for Zsh. While maintaining instant shell startup speeds (zero file-loading delay), it features non-blocking startup task scheduling, update detection, and various system utilities.
 
 ---
 
@@ -12,9 +12,6 @@ ZFL is a high-performance, modular configuration and function library for Zsh. W
 - **🛡️ Non-Blocking Startup Tasks (FD 3 Isolation)**
   - Reads and executes startup tasks through system file descriptor 3 (`exec 3< ...`), completely isolating them from standard stdin.
   - Prevents background interactive prompts from hijacking foreground stdin, resolving shell locking or crashing issues.
-- **🤖 AI-Collaboration Friendly (AICP)**
-  - Built-in `aicp` tool packages codebase context under token budgets (`fast`/`balanced`/`deep`/`full` levels) and multi-dimensional filters.
-  - Interactive `--exec` mode handles tool execution via XML tags, displaying source ranges and interactively applying unified diff patches upon user confirmation.
 - **🔄 Lightweight Update Checks & One-Click Upgrade (check_update / update)**
   - `check_update` performs zero-latency check of the last update date on shell startup and prompts if the reminder interval (customizable, default: 1 day) has passed, completely non-blocking and free of background scans.
   - Simply run `update` to upgrade system (Pacman/AUR via yay) and Flatpak packages in one go.
@@ -44,7 +41,6 @@ zsh/
 │   └── usr.zsh.example
 ├── functions/                        # Modular function directory (1:1 mapping between file name and function name)
 │   ├── add_task.zsh                  # Manage startup tasks list (whitelist management)
-│   ├── aicp.zsh                      # Generate project context suitable for AI consumption (directory tree + file index + code snippet budget trimming)
 │   ├── check_update.zsh              # Check last system update date and prompt update reminder
 │   ├── countText.zsh                 # Count words or Chinese characters in a text file based on the specified mode
 │   ├── extract.zsh                   # Universal auto-decompressor and compressor with format options, password encryption, compression stats, content listing, and Tab completion
@@ -54,7 +50,6 @@ zsh/
 │   └── zfl.zsh                       # ZFL framework built-in command line management and self-discovery tool
 ├── custom_functions/                 # User private local functions directory (ignored by git)
 ├── python/                           # Cross-language helper scripts
-│   ├── aicp_context.py
 │   ├── list_skills_fzf.py
 │   ├── manage_skills.py              # Core management engine for AI Agent skills (Install, Discover, Package, Update, Status)
 │   ├── metadata_engine.py            # ZFL Metadata Engine Module — Single Source of Truth for #? function metadata.
@@ -77,7 +72,6 @@ zsh/
 │   └── test_vibecode.py              # Unit and facade tests for skill_engine._vibecode and vibecode_init.
 ├── docs/                             # Technical design, core mechanics, and troubleshooting documentation
 │   ├── add_task.md                   # Non-blocking startup command and schedule scheduler.
-│   ├── aicp.md                       # AI context packaging, token estimation, and interactive `--exec` loop helper.
 │   ├── check_update.md               # Lightweight startup update reminder.
 │   ├── countText.md                  # Characters and words counting tool for mixed English-Chinese texts.
 │   ├── extract.md                    # Universal auto-decompressor with archive-bomb protection.
@@ -138,7 +132,6 @@ export HTTP_PROXY=http://127.0.0.1:7897
 Each tool in ZFL has a companion markdown documentation under [docs/](file:///home/royi/.config/zsh/docs/). Click the links below to view details:
 
 - ⚙️ [zfl](file:///home/royi/.config/zsh/docs/zfl.md) - Built-in ZFL CLI manager and auto-discovery engine.
-- 🤖 [aicp](file:///home/royi/.config/zsh/docs/aicp.md) - AI context packaging, token estimation, and interactive `--exec` loop helper.
 - 🔄 [check_update](file:///home/royi/.config/zsh/docs/check_update.md) - Lightweight startup update reminder.
 - ⚡ [update](file:///home/royi/.config/zsh/docs/update.md) - One-click system and Flatpak package updater.
 - ⚙️ [add_task](file:///home/royi/.config/zsh/docs/add_task.md) - Non-blocking startup command and schedule scheduler.
