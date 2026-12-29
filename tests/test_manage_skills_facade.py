@@ -91,7 +91,6 @@ def test_facade_interactive_translate_routing():
 
 def test_facade_positional_skills_mount_routing():
     with patch("sys.argv", ["manage_skills.py", "skill-a", "skill-b"]), \
-         patch("manage_skills.is_in_home_dir", return_value=False), \
          patch("manage_skills.mount_project_skills", return_value=0) as mock_fn:
         ret = manage_skills.main()
         assert ret == 0
@@ -100,7 +99,6 @@ def test_facade_positional_skills_mount_routing():
 
 def test_facade_copy_flag_skills_mount_routing():
     with patch("sys.argv", ["manage_skills.py", "-c", "skill-a", "skill-b"]), \
-         patch("manage_skills.is_in_home_dir", return_value=False), \
          patch("manage_skills.mount_project_skills", return_value=0) as mock_fn:
         ret = manage_skills.main()
         assert ret == 0
@@ -115,20 +113,18 @@ def test_facade_smart_repo_auto_detect_routing():
         mock_fn.assert_called_once_with("anthropics/quickstarts", specific_skills=["skill-1"])
 
 
-def test_facade_home_directory_protection():
+def test_facade_mount_allowed_in_home_directory():
     with patch("sys.argv", ["manage_skills.py", "skill-a"]), \
-         patch("manage_skills.is_in_home_dir", return_value=True), \
-         patch("manage_skills.mount_project_skills") as mock_mount:
+         patch("manage_skills.mount_project_skills", return_value=0) as mock_mount:
         ret = manage_skills.main()
-        assert ret == 1
-        mock_mount.assert_not_called()
+        assert ret == 0
+        mock_mount.assert_called_once_with(target_skills=["skill-a"], copy_entity=False)
 
     with patch("sys.argv", ["manage_skills.py", "--eject"]), \
-         patch("manage_skills.is_in_home_dir", return_value=True), \
-         patch("manage_skills.eject_project_skills") as mock_eject:
+         patch("manage_skills.eject_project_skills", return_value=0) as mock_eject:
         ret = manage_skills.main()
-        assert ret == 1
-        mock_eject.assert_not_called()
+        assert ret == 0
+        mock_eject.assert_called_once_with(None)
 
 
 def test_facade_unknown_option_error():
@@ -455,6 +451,109 @@ def test_interactive_group_rm_multi_selection(tmp_path, monkeypatch):
         groups = store_mod.load_groups()
         assert "grp1" not in groups
         assert "grp2" not in groups
+
+
+def test_facade_promote_routing():
+    for alias in ("promote", "--promote", "adopt", "--adopt"):
+        with patch("sys.argv", ["manage_skills.py", alias, "my-skill", "--no-link"]), \
+             patch("manage_skills.promote_project_skills", return_value=0) as mock_fn:
+            ret = manage_skills.main()
+            assert ret == 0
+            mock_fn.assert_called_once_with(["my-skill", "--no-link"])
+
+
+def _setup_promote_env(tmp_path, monkeypatch):
+    import skill_engine._mount as mount_mod
+    import skill_engine._store as store_mod
+
+    global_dir = tmp_path / "global_skills"
+    global_dir.mkdir()
+    proj_dir = tmp_path / "project_repo"
+    (proj_dir / ".git").mkdir(parents=True)
+    proj_skills = proj_dir / ".agents" / "skills"
+    proj_skills.mkdir(parents=True)
+
+    manifest_file = str(tmp_path / "manifest.json")
+    monkeypatch.setattr(store_mod, "SKILLS_DIR", str(global_dir))
+    monkeypatch.setattr(mount_mod, "SKILLS_DIR", str(global_dir))
+    monkeypatch.setattr(manage_skills, "SKILLS_DIR", str(global_dir))
+    monkeypatch.setattr(store_mod, "MANIFEST_FILE", manifest_file)
+    monkeypatch.setattr(manage_skills, "MANIFEST_FILE", manifest_file)
+    monkeypatch.chdir(proj_dir)
+    return global_dir, proj_dir, proj_skills, store_mod
+
+
+def _write_skill(base_dir, name, desc="Sample skill"):
+    sdir = base_dir / name
+    sdir.mkdir(parents=True, exist_ok=True)
+    (sdir / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {desc}\n---\n\n# {name}\n", encoding="utf-8")
+    return sdir
+
+
+def test_promote_cli_flags_and_errors(tmp_path, monkeypatch):
+    global_dir, proj_dir, proj_skills, _ = _setup_promote_env(tmp_path, monkeypatch)
+    _write_skill(proj_skills, "wf-one")
+
+    assert manage_skills.promote_project_skills(["--help"]) == 0
+    assert manage_skills.promote_project_skills(["--unknown-flag"]) == 2
+    assert manage_skills.promote_project_skills(["wf-one", "--as"]) == 2
+    assert manage_skills.promote_project_skills(["wf-one", "--as="]) == 2
+    assert manage_skills.promote_project_skills(["wf-one", "wf-two", "--as", "x"]) == 2
+
+    # Single auto-detected skill with --as and --no-link
+    ret = manage_skills.promote_project_skills(["wf-one", "--as", "wf-global", "--no-link"])
+    assert ret == 0
+    assert (global_dir / "wf-global" / "SKILL.md").is_file()
+    assert not (proj_skills / "wf-one").exists()
+    assert not (proj_skills / "wf-global").exists()
+
+
+def test_promote_all_and_non_tty_multi_skill_guard(tmp_path, monkeypatch):
+    global_dir, proj_dir, proj_skills, _ = _setup_promote_env(tmp_path, monkeypatch)
+    _write_skill(proj_skills, "flow-a")
+    _write_skill(proj_skills, "flow-b")
+
+    # Non-TTY without args or --all returns 1 with guidance
+    with patch("sys.stdin.isatty", return_value=False):
+        ret = manage_skills.promote_project_skills([])
+        assert ret == 1
+        assert not (global_dir / "flow-a").exists()
+
+    # --all promotes all local skills and symlinks back
+    ret_all = manage_skills.promote_project_skills(["--all"])
+    assert ret_all == 0
+    assert (global_dir / "flow-a" / "SKILL.md").is_file()
+    assert (global_dir / "flow-b" / "SKILL.md").is_file()
+    assert (proj_skills / "flow-a").is_symlink()
+    assert (proj_skills / "flow-b").is_symlink()
+
+
+def test_promote_interactive_select_and_conflict_unbinds_manifest(tmp_path, monkeypatch):
+    global_dir, proj_dir, proj_skills, store_mod = _setup_promote_env(tmp_path, monkeypatch)
+    _write_skill(global_dir, "tracked-skill", desc="Old remote version")
+    store_mod.save_manifest({
+        "tracked-skill": {"repo_url": "https://github.com/owner/repo", "commit_hash": "abc1234"}
+    })
+
+    _write_skill(proj_skills, "tracked-skill", desc="New local version")
+    _write_skill(proj_skills, "brand-new", desc="Fresh local workflow")
+
+    # Select item 1 ('brand-new' or 'tracked-skill' sorted alphabetically -> 1=brand-new, 2=tracked-skill)
+    # Choose '1 2', then answer 'y' to overwrite tracked-skill
+    inputs = iter(["1 2", "y"])
+    with patch("sys.stdin.isatty", return_value=True), \
+         patch("manage_skills.safe_input", side_effect=lambda _prompt: next(inputs)):
+        ret = manage_skills.promote_project_skills([])
+        assert ret == 0
+
+    assert (global_dir / "brand-new" / "SKILL.md").is_file()
+    assert "New local version" in (global_dir / "tracked-skill" / "SKILL.md").read_text(encoding="utf-8")
+    assert (proj_skills / "brand-new").is_symlink()
+    assert (proj_skills / "tracked-skill").is_symlink()
+
+    # Overwritten tracked skill should be unbound from remote manifest
+    updated_manifest = store_mod.load_manifest()
+    assert "tracked-skill" not in updated_manifest
 
 
 

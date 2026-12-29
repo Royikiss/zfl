@@ -65,7 +65,7 @@ AI 助手在新增、修复或重构函数时，**必须满足以下开发准则
 6.  **严禁硬编码颜色**：严禁写死 ANSI 颜色转义字串（如 `\e[31m`），须通过 `load_color RED GREEN RESET` 载入公共颜色变量。
 7.  **FD 3 安全关闭**：任何后台任务（`&`）或 fork 子 shell 的命令中，必须在其指令流中添加 `3<&-` 进行安全关闭重定向。
 8.  **本地自检与测试**：在提交任何修改前，必须运行本地 `zfl lint <函数名>`，确认状态为 **完美通过**（返回状态码 `0`）。
-9.  **Python 脚本与数据规范**：在 `python/` 目录下只编写用于辅助 `functions/` 的跨语言辅助 Python 脚本。运行期间产生的用户持久化数据（如技能分组配置、安装版本清单、翻译缓存等）统一存放于 `~/.local/share/zfl/` 下；临时状态与进程锁存放于 `~/.cache/zsh/` 下。严禁直接写入或污染全局共享技能目录（`~/.agents/skills/`）或其他非暂存的代码路径。
+9.  **Python 脚本与数据规范**：在 `python/` 目录下只编写用于辅助 `functions/` 的跨语言辅助 Python 脚本。运行期间产生的用户持久化数据（如技能分组配置、安装版本清单、翻译缓存等）统一存放于 `~/.local/share/zfl/` 下；临时状态与进程锁存放于 `~/.cache/zsh/` 下。严禁直接写入或污染全局技能库目录（`~/.local/share/mskill/`）或 Agent 自动加载目录（`~/.agents/skills/`）或其他非暂存的代码路径。
 10. **项目结构文档同步**：每次 AI 助手执行完开发、新增或删除文件任务后，在任务确认前**必须运行** `python3 automation/sync_readme.py`，以同步更新 `README.md` 的项目目录结构树。
 11. **CLI 终端信息呈现与排版规范（UI/UX 标准）**：
     *   **严禁在面向终端的直接输出中手工拼接固定宽度的封闭式方框表格**（如 `╭─╮`, `│ │`, `╰─╯`），杜绝因中文字符全角宽度、ANSI 控制序列及不同终端宽度导致的制表符破框与右侧竖线严重参差不齐。
@@ -77,7 +77,7 @@ AI 助手在新增、修复或重构函数时，**必须满足以下开发准则
     *   **交互式全屏特例**：由交互工具自身视口托管的预览组件（如 FZF 预览窗 `preview_skill.py`），维持原有视口双线卡片逻辑，不受本直显规则限制。
 12. **mskill 体系三层架构基石与零回退规约**：
     后续 AI 助手与开发者在维护、扩展或新增 `mskill` 相关功能时，**必须严格遵守以下三层架构基石，严禁随意更改架构或回退设计**：
-    *   **Shell 交互轻量层 ([functions/mskill.zsh](file:///home/royi/.config/zsh/functions/mskill.zsh))**：仅保留原生 Tab 补全代理、`-h/--help` 快速通道与零参 FZF 交互菜单。所有带有参数的调用**必须直接透明转发**（`python3 "$ZFL_HOME/python/manage_skills.py" "$@"`）至 Python 端统一门面。**严禁在 Shell 端重新引入手工 `while case` 参数解析循环或状态标志位**。
-    *   **单一对外调度门面 ([python/manage_skills.py](file:///home/royi/.config/zsh/python/manage_skills.py))**：作为所有技能操作的**单一真实源 (Single Source of Truth)**，统一接管所有 CLI 参数校验、智能仓库简写识别（Smart Auto-detection）、生命周期路由与家目录安全防护（Home Directory Protection）。**严禁在 Shell 端绕过此门面直接调用后端的拆分脚本**。
-    *   **下沉核心领域引擎 ([python/skill_engine/](file:///home/royi/.config/zsh/python/skill_engine/))**：所有核心状态机逻辑（如 `_groups.py` 的分组 CRUD 与双向目标解析展开、`_mount.py` 的项目软链/脱壳/解绑/对齐、`_store.py` 的原子持久化）**必须封装下沉在 `skill_engine` 中**。引擎 API 必须返回纯数据结构并配备 100% 确定性的自动化单元测试（`tests/test_groups.py`, `tests/test_mount.py`），**严禁将文件系统状态机与终端 UI 打印直接耦合**。
+    *   **Shell 交互轻量层 ([functions/mskill.zsh](file:///home/royi/.config/zsh/functions/mskill.zsh))**：仅保留原生 Tab 补全代理、`-h/--help` 快速通道与零参/`-c`/`-m` FZF 交互菜单。所有带有参数的调用**必须直接透明转发**（`python3 "$ZFL_HOME/python/manage_skills.py" "$@"`）至 Python 端统一门面。**严禁在 Shell 端重新引入手工 `while case` 参数解析循环或状态标志位**。
+    *   **单一对外调度门面 ([python/manage_skills.py](file:///home/royi/.config/zsh/python/manage_skills.py))**：作为所有技能操作的**单一真实源 (Single Source of Truth)**，统一接管所有 CLI 参数校验、智能仓库简写识别（Smart Auto-detection）与生命周期路由。**严禁在 Shell 端绕过此门面直接调用后端的拆分脚本**。
+    *   **下沉核心领域引擎 ([python/skill_engine/](file:///home/royi/.config/zsh/python/skill_engine/))**：所有核心状态机逻辑（如 `_groups.py` 的分组 CRUD 与双向目标解析展开、`_mount.py` 的项目软链/脱壳/解绑/对齐、`_builtin.py` 的内置官方技能发现与安装、`_vibecode.py` 的内置 `vibecoding-driven-dev` 资产复制与 `AGENTS.md` 幂等区块管理、`_store.py` 的原子持久化）**必须封装下沉在 `skill_engine` 中**。引擎 API 必须返回纯数据结构并配备 100% 确定性的自动化单元测试（`tests/test_groups.py`, `tests/test_mount.py`, `tests/test_builtin.py`, `tests/test_vibecode.py`），**严禁将文件系统状态机与终端 UI 打印直接耦合**。
 

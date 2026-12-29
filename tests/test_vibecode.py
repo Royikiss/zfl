@@ -214,7 +214,7 @@ def test_facade_vibecode_init_unknown_flag(monkeypatch, tmp_path):
     assert rc == 2
 
 
-def test_facade_vibecode_init_home_protection(monkeypatch, tmp_path):
+def test_facade_vibecode_init_in_home(monkeypatch, tmp_path):
     fake_home = tmp_path / "fake_home"
     fake_home.mkdir()
 
@@ -223,8 +223,9 @@ def test_facade_vibecode_init_home_protection(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["manage_skills.py", "vibecode_init", "lite"])
 
     rc = manage_skills.main()
-    assert rc == 1
-    assert not (fake_home / "AGENTS.md").exists()
+    assert rc == 0
+    assert (fake_home / ".agents" / "skills" / "vibecoding-driven-dev" / "SKILL.md").is_file()
+    assert (fake_home / "AGENTS.md").is_file()
 
 
 def test_facade_vibecode_init_missing_target_and_help(monkeypatch, tmp_path):

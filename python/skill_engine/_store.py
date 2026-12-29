@@ -5,7 +5,9 @@ import sys
 import json
 import shutil
 
-SKILLS_DIR = os.path.expanduser("~/.agents/skills")
+SKILLS_DIR = os.path.abspath(
+    os.path.expanduser(os.environ.get("MSKILL_SKILLS_DIR") or "~/.local/share/mskill")
+)
 
 
 def get_zfl_data_dir():

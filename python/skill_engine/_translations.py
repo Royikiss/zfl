@@ -7,6 +7,11 @@ from ._display import IS_ZH
 from ._store import TRANSLATIONS_FILE, atomic_save_json
 
 DEFAULT_TRANSLATIONS = {
+  "adaptive-skill-architect": {
+    "name_zh": "自适应技能架构师",
+    "desc_zh": "通用元认知技能架构师，能从对话、工作记录、演示或现有流程中发现并抽象人机协作方法论，重构为可复用、可执行、可适配的 AI Skill。",
+    "usage_zh": "当你想从历史对话、工作记录、操作演示或已有流程中提炼方法论并封装为高质量 Skill 时使用。"
+  },
   "find-community": {
     "name_zh": "寻找社区",
     "desc_zh": "帮助识别和评估社区，从而围绕其构建极简业务。适用于寻找创业点子、寻找目标社群或不知道该从何开始创业的场景。",
@@ -81,6 +86,11 @@ DEFAULT_TRANSLATIONS = {
     "name_zh": "创意可行性验证",
     "desc_zh": "使用极简创业者框架来验证商业点子。适用于有了创业想法，并想在投入精力构建任何东西之前测试其是否值得追求的场景。",
     "usage_zh": "当您产生了一个“伟大的想法”，但需要系统地评估其市场痛点、付费意愿以及自身竞争优势，判断是否应该真正开始时使用。"
+  },
+  "vibecoding-driven-dev": {
+    "name_zh": "Vibecoding 驱动开发流",
+    "desc_zh": "按“规格→建模→场景→测试→实现”（SDD/DDD/BDD/TDD）推进 AI 编码，支持 lite/standard/full 三档项目规模流程。",
+    "usage_zh": "当项目 AGENTS.md 指定该开发方式，或希望先写规格并严格按 TDD/BDD/DDD 推进开发时使用。"
   }
 }
 

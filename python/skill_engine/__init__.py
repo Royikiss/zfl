@@ -25,11 +25,16 @@ from ._groups import (
 from ._mount import (
     get_project_skills_dir, get_connected_skills,
     mount_skills_to_project, unlink_skills_from_project,
-    eject_skills_in_project, export_project_manifest, read_project_manifest
+    eject_skills_in_project, export_project_manifest, read_project_manifest,
+    list_promotable_skills, promote_skills_from_project
 )
 from ._vibecode import (
     VIBECODE_SKILL_NAME, VIBECODE_LEVELS, DEFAULT_LEVEL,
     resolve_level, render_agents_block, upsert_agents_md, install_vibecode
+)
+from ._builtin import (
+    ASSETS_ROOT, BUILTIN_INIT_COMMANDS,
+    list_builtin_skills, get_builtin_skill, install_builtin_skill
 )
 
 __all__ = [
@@ -50,6 +55,9 @@ __all__ = [
     "get_project_skills_dir", "get_connected_skills",
     "mount_skills_to_project", "unlink_skills_from_project",
     "eject_skills_in_project", "export_project_manifest", "read_project_manifest",
+    "list_promotable_skills", "promote_skills_from_project",
     "VIBECODE_SKILL_NAME", "VIBECODE_LEVELS", "DEFAULT_LEVEL",
     "resolve_level", "render_agents_block", "upsert_agents_md", "install_vibecode",
+    "ASSETS_ROOT", "BUILTIN_INIT_COMMANDS",
+    "list_builtin_skills", "get_builtin_skill", "install_builtin_skill",
 ]

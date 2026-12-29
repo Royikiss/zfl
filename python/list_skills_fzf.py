@@ -11,7 +11,7 @@ if _current_dir not in sys.path:
     sys.path.insert(0, _current_dir)
 
 from skill_engine._display import strip_ansi, clean_item_id, get_display_width, pad_display, circled_num
-from skill_engine._store import get_zfl_data_dir, DATA_DIR
+from skill_engine._store import get_zfl_data_dir, DATA_DIR, SKILLS_DIR, SKILLS_DIR
 from skill_engine._frontmatter import parse_yaml_frontmatter as parse_md_frontmatter
 from skill_engine._translations import DEFAULT_TRANSLATIONS, load_user_translations
 
@@ -127,7 +127,7 @@ def handle_action(action, arg, groups):
     })
 
 def main():
-    skills_dir = os.path.expanduser("~/.agents/skills")
+    skills_dir = SKILLS_DIR
     if not os.path.exists(skills_dir):
         print(f"Error: {skills_dir} does not exist", file=sys.stderr)
         sys.exit(1)

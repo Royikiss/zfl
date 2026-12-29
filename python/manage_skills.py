@@ -41,12 +41,17 @@ from skill_engine._groups import (
 from skill_engine._mount import (
     get_project_skills_dir, get_connected_skills,
     mount_skills_to_project, unlink_skills_from_project,
-    eject_skills_in_project, export_project_manifest, read_project_manifest
+    eject_skills_in_project, export_project_manifest, read_project_manifest,
+    list_promotable_skills, promote_skills_from_project
 )
 from skill_engine._vibecode import (
     VIBECODE_SKILL_NAME, VIBECODE_LEVELS, DEFAULT_LEVEL,
     resolve_level, install_vibecode
 )
+from skill_engine._builtin import (
+    list_builtin_skills, get_builtin_skill, install_builtin_skill
+)
+from skill_engine._translations import DEFAULT_TRANSLATIONS
 
 def copy_skill_bundle(src_dir, dest_dir):
     """
@@ -431,9 +436,9 @@ def install_skills_workflow(repo_input, specific_skills=None, branch=None, force
                 continue
             else:
                 if IS_ZH:
-                    c_print("1;33", f"[*] 技能 '{s_name}' 已存在于 ~/.agents/skills/，正在覆盖更新...")
+                    c_print("1;33", f"[*] 技能 '{s_name}' 已存在于 ~/.local/share/mskill/，正在覆盖更新...")
                 else:
-                    c_print("1;33", f"[*] Skill '{s_name}' already exists in ~/.agents/skills/, updating...")
+                    c_print("1;33", f"[*] Skill '{s_name}' already exists in ~/.local/share/mskill/, updating...")
 
         copy_skill_bundle(skill_info["dir_path"], dest_path)
 
@@ -467,9 +472,9 @@ def install_skills_workflow(repo_input, specific_skills=None, branch=None, force
         extras_str = f" (packaged: {', '.join(extras)})" if extras else ""
 
         if IS_ZH:
-            c_print("1;32", f"[✓] 成功安装技能: {s_name}{extras_str} -> ~/.agents/skills/{s_name}")
+            c_print("1;32", f"[✓] 成功安装技能: {s_name}{extras_str} -> ~/.local/share/mskill/{s_name}")
         else:
-            c_print("1;32", f"[✓] Successfully installed: {s_name}{extras_str} -> ~/.agents/skills/{s_name}")
+            c_print("1;32", f"[✓] Successfully installed: {s_name}{extras_str} -> ~/.local/share/mskill/{s_name}")
 
     if installed_count > 0:
         save_manifest(manifest)
@@ -710,9 +715,9 @@ def list_skills_status():
 
     if not installed_dirs:
         if IS_ZH:
-            c_print("1;33", "当前 ~/.agents/skills/ 目录下没有任何技能。")
+            c_print("1;33", "当前 ~/.local/share/mskill/ 目录下没有任何技能。")
         else:
-            c_print("1;33", "No skills found under ~/.agents/skills/.")
+            c_print("1;33", "No skills found under ~/.local/share/mskill/.")
         return 0
 
     CYAN = "\033[1;36m"
@@ -798,9 +803,9 @@ def uninstall_skill_workflow(skill_name, prompt_group_cleanup=True):
 
     if not os.path.exists(dest_path):
         if IS_ZH:
-            c_print("1;31", f"[✗] 错误: 技能 '{s_name}' 在 ~/.agents/skills/ 中不存在。", file=sys.stderr)
+            c_print("1;31", f"[✗] 错误: 技能 '{s_name}' 在 ~/.local/share/mskill/ 中不存在。", file=sys.stderr)
         else:
-            c_print("1;31", f"[✗] Error: Skill '{s_name}' does not exist in ~/.agents/skills/.", file=sys.stderr)
+            c_print("1;31", f"[✗] Error: Skill '{s_name}' does not exist in ~/.local/share/mskill/.", file=sys.stderr)
         return 1
 
     if os.path.isdir(dest_path):
@@ -926,9 +931,9 @@ def unbind_skills_workflow(target_skills):
         dest_path = os.path.join(SKILLS_DIR, s_name)
         if not os.path.exists(dest_path):
             if IS_ZH:
-                c_print("1;33", f"警告: 技能 '{s_name}' 在 ~/.agents/skills/ 中不存在，已跳过。")
+                c_print("1;33", f"警告: 技能 '{s_name}' 在 ~/.local/share/mskill/ 中不存在，已跳过。")
             else:
-                c_print("1;33", f"Warning: Skill '{s_name}' does not exist in ~/.agents/skills/, skipped.")
+                c_print("1;33", f"Warning: Skill '{s_name}' does not exist in ~/.local/share/mskill/, skipped.")
             continue
 
         if s_name in manifest:
@@ -1016,7 +1021,7 @@ def interactive_unbind_workflow(target_items):
     return ret
 
 def create_skill_scaffold(skill_name=None):
-    """Scaffold a new standard AI Agent skill in ~/.agents/skills/<name>."""
+    """Scaffold a new standard AI Agent skill in ~/.local/share/mskill/<name>."""
     if not skill_name:
         if IS_ZH:
             skill_name = safe_input("请输入新技能名称 (如 my-awesome-skill):")
@@ -1035,9 +1040,9 @@ def create_skill_scaffold(skill_name=None):
     dest_dir = os.path.join(SKILLS_DIR, s_name)
     if os.path.exists(dest_dir):
         if IS_ZH:
-            c_print("1;31", f"错误: 技能 '{s_name}' 已存在于 ~/.agents/skills/ 目录下！", file=sys.stderr)
+            c_print("1;31", f"错误: 技能 '{s_name}' 已存在于 ~/.local/share/mskill/ 目录下！", file=sys.stderr)
         else:
-            c_print("1;31", f"Error: Skill '{s_name}' already exists in ~/.agents/skills/!", file=sys.stderr)
+            c_print("1;31", f"Error: Skill '{s_name}' already exists in ~/.local/share/mskill/!", file=sys.stderr)
         return 1
 
     if IS_ZH:
@@ -1093,7 +1098,7 @@ description: {desc}
         f.write(skill_zh_content)
 
     if IS_ZH:
-        c_print("1;32", f"\n  ✓ 技能脚手架创建成功: ~/.agents/skills/{s_name}/")
+        c_print("1;32", f"\n  ✓ 技能脚手架创建成功: ~/.local/share/mskill/{s_name}/")
         c_print("0;90", f"  {'─' * 55}")
         c_print("0;37", f"    • SKILL.md       (标准提示词与元数据骨架)")
         c_print("0;37", f"    • SKILL.zh.md    (中文双语说明与提示词)")
@@ -1102,7 +1107,7 @@ description: {desc}
         c_print("0;90", f"  {'─' * 55}")
         c_print("0;33", f"  💡 提示: 您可以直接在任意项目下运行 'mskill {s_name}' 引入该技能，或在 FZF 中按 Ctrl-E 实时编辑。\n")
     else:
-        c_print("1;32", f"\n  ✓ Skill Scaffold Created: ~/.agents/skills/{s_name}/")
+        c_print("1;32", f"\n  ✓ Skill Scaffold Created: ~/.local/share/mskill/{s_name}/")
         c_print("0;90", f"  {'─' * 55}")
         c_print("0;37", f"    • SKILL.md       (Standard prompt & metadata)")
         c_print("0;37", f"    • SKILL.zh.md    (Bilingual documentation template)")
@@ -1242,18 +1247,6 @@ def mount_project_skills(target_skills, copy_entity=False):
         c_print("1;33", "提示: 未指定需要挂载的技能或分组名称。" if IS_ZH else "Notice: No skills or groups specified to mount.")
         return 0
 
-    # Home directory protection: refuse to mount skills in ~
-    cwd = os.path.abspath(os.getcwd())
-    home = os.path.abspath(os.path.expanduser("~"))
-    if cwd == home:
-        if IS_ZH:
-            c_print("1;33", "[mskill] 家目录保护：无法在家目录下执行链接/拷贝操作。")
-            c_print("0;36", "  请 cd 到你的项目目录后再运行此操作。")
-        else:
-            c_print("1;33", "[mskill] Home dir protection: cannot link/copy skills in home directory.")
-            c_print("0;36", "  Please cd to your project directory first.")
-        return 1
-
     res = mount_skills_to_project(target_skills, copy_entity=copy_entity)
     if not res["resolved"]:
         no_action = "没有需要拷贝的有效技能。" if copy_entity else "没有需要链接的有效技能。"
@@ -1338,6 +1331,325 @@ def eject_project_skills(target_skills=None):
     else:
         c_print("1;32", f"\nEject complete! {len(res['ejected'])} skills converted to local copies.")
     return 0 if not res["failed"] else 1
+
+
+def _print_promote_help():
+    """Print bilingual usage and options for mskill promote."""
+    if IS_ZH:
+        print("用法: mskill promote [技能名...] [--as <新名称>] [--no-link] [-f|--force] [-a|--all]")
+        print("\n说明: 将当前项目 .agents/skills/ 下的实体技能转移到全局 ~/.local/share/mskill/ 统一管理，")
+        print("      并默认在项目原地回建软链接（与 mskill eject 互为逆操作）。")
+        print("\n选项:")
+        print("  --as <新名称>      转移单个技能时为其指定新的全局技能名")
+        print("  --no-link          仅转移至全局，不在当前项目回建软链接")
+        print("  -f, --force        全局已存在同名技能时直接覆盖")
+        print("  -a, --all          转移当前项目内全部实体技能（无需逐个指定）")
+        print("  -h, --help         显示本帮助信息")
+        print("\n示例:")
+        print("  mskill promote                     # 自动识别或交互选择项目内实体技能并转移")
+        print("  mskill promote my-workflow         # 转移指定技能并保留项目软链接")
+        print("  mskill promote my-flow --as team-flow  # 重命名后转移至全局")
+        print("  mskill promote my-workflow --no-link   # 仅移入全局并从当前项目移除")
+    else:
+        print("Usage: mskill promote [skill_name...] [--as <new_name>] [--no-link] [-f|--force] [-a|--all]")
+        print("\nDescription: Promote physical skill directories from project .agents/skills/ into")
+        print("             global ~/.local/share/mskill/, replacing them with symlinks by default (inverse of eject).")
+        print("\nOptions:")
+        print("  --as <new_name>    Rename the skill when promoting a single skill")
+        print("  --no-link          Move to global library without creating a project symlink")
+        print("  -f, --force        Overwrite existing global skill if name conflicts")
+        print("  -a, --all          Promote all physical skills in the current project")
+        print("  -h, --help         Show this help message")
+        print("\nExamples:")
+        print("  mskill promote                     # Auto-detect or interactively select local skills")
+        print("  mskill promote my-workflow         # Promote skill and symlink back to project")
+        print("  mskill promote my-flow --as team-flow  # Rename while promoting to global")
+        print("  mskill promote my-workflow --no-link   # Move to global without leaving project link")
+
+
+def promote_project_skills(args):
+    """Promote project-local physical skills from .agents/skills/ into global SKILLS_DIR."""
+    force = False
+    link_back = True
+    promote_all = False
+    rename_to = None
+    target_skills = []
+
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-h", "--help"):
+            _print_promote_help()
+            return 0
+        elif arg in ("-f", "--force"):
+            force = True
+        elif arg in ("--no-link", "--move-only"):
+            link_back = False
+        elif arg in ("-a", "--all"):
+            promote_all = True
+        elif arg == "--as":
+            if i + 1 >= len(args) or not args[i + 1].strip() or args[i + 1].startswith("-"):
+                c_print(
+                    "1;31",
+                    "[mskill] 错误: --as 需要指定目标技能名称。" if IS_ZH else "[mskill] Error: --as requires a target skill name.",
+                    file=sys.stderr,
+                )
+                return 2
+            rename_to = args[i + 1].strip()
+            i += 1
+        elif arg.startswith("--as="):
+            val = arg.split("=", 1)[1].strip()
+            if not val:
+                c_print(
+                    "1;31",
+                    "[mskill] 错误: --as 需要指定目标技能名称。" if IS_ZH else "[mskill] Error: --as requires a target skill name.",
+                    file=sys.stderr,
+                )
+                return 2
+            rename_to = val
+        elif arg.startswith("-"):
+            c_print(
+                "1;31",
+                f"[mskill] 未知参数: {arg}" if IS_ZH else f"[mskill] Unknown option: {arg}",
+                file=sys.stderr,
+            )
+            return 2
+        else:
+            target_skills.append(arg)
+        i += 1
+
+    if rename_to and len(target_skills) > 1:
+        c_print(
+            "1;31",
+            "[mskill] 错误: --as 仅支持在转移单个技能时使用。" if IS_ZH else "[mskill] Error: --as can only be used when promoting a single skill.",
+            file=sys.stderr,
+        )
+        return 2
+
+    if not target_skills:
+        proj_dir = get_project_skills_dir()
+        if not os.path.exists(proj_dir):
+            c_print(
+                "1;31",
+                "错误: 当前项目下没有 .agents/skills/ 目录。" if IS_ZH else "Error: No .agents/skills/ in current project.",
+                file=sys.stderr,
+            )
+            return 1
+
+        promotable = list_promotable_skills()
+        valid = [s for s in promotable if s["has_skill_md"]]
+        invalid = [s for s in promotable if not s["has_skill_md"]]
+
+        if not valid:
+            if invalid:
+                names_str = ", ".join(s["name"] for s in invalid)
+                if IS_ZH:
+                    c_print("1;33", f"提示: 发现项目本地目录 ({names_str})，但均缺少 SKILL.md，无法转移至全局。")
+                else:
+                    c_print("1;33", f"Notice: Found local directories ({names_str}), but none contain SKILL.md.")
+            else:
+                if IS_ZH:
+                    c_print("1;33", "提示: 当前项目 .agents/skills/ 下没有可转移的本地实体技能（已挂载技能均为软链接或目录为空）。")
+                else:
+                    c_print("1;33", "Notice: No local physical skills found in .agents/skills/ (all mounted skills are already symlinks or empty).")
+            return 0
+
+        if promote_all:
+            if rename_to and len(valid) > 1:
+                c_print(
+                    "1;31",
+                    "[mskill] 错误: --as 仅支持在转移单个技能时使用。" if IS_ZH else "[mskill] Error: --as can only be used when promoting a single skill.",
+                    file=sys.stderr,
+                )
+                return 2
+            target_skills = [s["name"] for s in valid]
+        elif len(valid) == 1:
+            target_skills = [valid[0]["name"]]
+        else:
+            if rename_to:
+                c_print(
+                    "1;31",
+                    "[mskill] 错误: 使用 --as 时请明确指定要转移的技能名称。" if IS_ZH else "[mskill] Error: Specify the source skill name when using --as.",
+                    file=sys.stderr,
+                )
+                return 2
+
+            if not sys.stdin.isatty():
+                names_str = ", ".join(s["name"] for s in valid)
+                if IS_ZH:
+                    c_print("1;33", f"提示: 检测到 {len(valid)} 个项目本地技能 ({names_str})。请指定技能名称或使用 --all。", file=sys.stderr)
+                else:
+                    c_print("1;33", f"Notice: Found {len(valid)} local skills ({names_str}). Specify skill name(s) or pass --all.", file=sys.stderr)
+                return 1
+
+            BOLD = "\033[1m"
+            WHITE = "\033[1;37m"
+            YELLOW = "\033[1;33m"
+            GREEN = "\033[1;32m"
+            GREY = "\033[0;90m"
+            RESET = "\033[0m"
+            header = "📦 检测到当前项目内存在以下本地实体技能：" if IS_ZH else "📦 Found local physical skills in current project:"
+            print(f"\n  {BOLD}{WHITE}{header}{RESET}")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+            for idx, item in enumerate(valid, 1):
+                tag = (
+                    f"{YELLOW}[全局已存在]{RESET}" if (item["exists_globally"] and IS_ZH)
+                    else (f"{YELLOW}[exists globally]{RESET}" if item["exists_globally"]
+                          else (f"{GREEN}[新技能]{RESET}" if IS_ZH else f"{GREEN}[new]{RESET}"))
+                )
+                desc = truncate_display(item.get("description", ""), 42)
+                desc_part = f" {GREY}- {desc}{RESET}" if desc else ""
+                print(f"    {idx}) {YELLOW}{item['name']}{RESET} {tag}{desc_part}")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+
+            prompt_msg = (
+                "请输入要转移到全局的技能序号（如 '1 2'，输入 'all' 转移全部，直接回车取消）:"
+                if IS_ZH
+                else "Enter indices to promote to global (e.g. '1 2', 'all' for all, Enter to cancel):"
+            )
+            ans = safe_input(prompt_msg)
+            if not ans:
+                c_print("1;33", "操作已取消。" if IS_ZH else "Operation cancelled.")
+                return 0
+            if ans.strip().lower() == "all":
+                target_skills = [s["name"] for s in valid]
+            else:
+                try:
+                    indices = [int(x) - 1 for x in ans.split()]
+                    selected = []
+                    for idx in indices:
+                        if 0 <= idx < len(valid) and valid[idx]["name"] not in selected:
+                            selected.append(valid[idx]["name"])
+                    target_skills = selected
+                except ValueError:
+                    c_print("1;31", "输入格式有误。" if IS_ZH else "Invalid input.", file=sys.stderr)
+                    return 1
+            if not target_skills:
+                c_print("1;33", "未选择任何有效技能。" if IS_ZH else "No valid skills selected.")
+                return 0
+
+    if rename_to and len(target_skills) != 1:
+        c_print(
+            "1;31",
+            "[mskill] 错误: --as 仅支持在转移单个技能时使用。" if IS_ZH else "[mskill] Error: --as can only be used when promoting a single skill.",
+            file=sys.stderr,
+        )
+        return 2
+
+    res = promote_skills_from_project(
+        target_skills=target_skills,
+        link_back=link_back,
+        force=force,
+        rename_to=rename_to,
+    )
+
+    remaining_conflicts = []
+    if res["conflicts"] and not force:
+        if sys.stdin.isatty():
+            for conflict in res["conflicts"]:
+                g_name = conflict["global_name"]
+                if IS_ZH:
+                    ans = safe_input(f"全局技能库 ~/.local/share/mskill/{g_name} 已存在，是否覆盖？(y/N):")
+                else:
+                    ans = safe_input(f"Global skill ~/.local/share/mskill/{g_name} already exists. Overwrite? (y/N):")
+                if ans.strip().lower() in ("y", "yes"):
+                    retry = promote_skills_from_project(
+                        target_skills=[conflict["name"]],
+                        link_back=link_back,
+                        force=True,
+                        rename_to=g_name if g_name != conflict["name"] else None,
+                    )
+                    res["promoted"].extend(retry["promoted"])
+                    res["failed"].extend(retry["failed"])
+                    if retry["empty_dir"]:
+                        res["empty_dir"] = True
+                else:
+                    remaining_conflicts.append(conflict)
+        else:
+            remaining_conflicts = list(res["conflicts"])
+
+    # Clean up remote Git tracking if an overwritten global skill was previously tracked
+    unbound_names = []
+    overwritten_names = [item["global_name"] for item in res["promoted"] if item.get("overwritten")]
+    if overwritten_names:
+        manifest = load_manifest()
+        changed = False
+        for g_name in overwritten_names:
+            if g_name in manifest:
+                del manifest[g_name]
+                unbound_names.append(g_name)
+                changed = True
+        if changed:
+            save_manifest(manifest)
+
+    GREEN = "\033[1;32m"
+    CYAN = "\033[1;36m"
+    YELLOW = "\033[1;33m"
+    RED = "\033[1;31m"
+    GREY = "\033[0;90m"
+    RESET = "\033[0m"
+
+    promoted = res["promoted"]
+    skipped = res["skipped"]
+    failed = res["failed"]
+
+    if promoted:
+        mode_desc = ("转移并回建软链接" if link_back else "仅转移至全局") if IS_ZH else ("Promoted & Symlinked Back" if link_back else "Moved to Global")
+        if IS_ZH:
+            print(f"\n  {GREEN}✓ 技能全局纳管成功{RESET} ({mode_desc} · 共 {len(promoted)} 个)")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+            for item in promoted:
+                name_disp = f"{item['name']} -> {item['global_name']}" if item["global_name"] != item["name"] else item["global_name"]
+                if item["linked_back"]:
+                    print(f"    {GREEN}•{RESET} {name_disp}  {CYAN}~/.local/share/mskill/{item['global_name']}{RESET} {GREY}(项目已回建软链接){RESET}")
+                else:
+                    print(f"    {GREEN}•{RESET} {name_disp}  {CYAN}~/.local/share/mskill/{item['global_name']}{RESET} {GREY}(已从项目移除){RESET}")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+        else:
+            print(f"\n  {GREEN}✓ Skills Promoted to Global Library{RESET} ({mode_desc} · {len(promoted)} skill(s))")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+            for item in promoted:
+                name_disp = f"{item['name']} -> {item['global_name']}" if item["global_name"] != item["name"] else item["global_name"]
+                if item["linked_back"]:
+                    print(f"    {GREEN}•{RESET} {name_disp}  {CYAN}~/.local/share/mskill/{item['global_name']}{RESET} {GREY}(project symlinked){RESET}")
+                else:
+                    print(f"    {GREEN}•{RESET} {name_disp}  {CYAN}~/.local/share/mskill/{item['global_name']}{RESET} {GREY}(removed from project){RESET}")
+            print(f"  {GREY}{'─' * 60}{RESET}")
+
+        if unbound_names:
+            u_str = ", ".join(unbound_names)
+            if IS_ZH:
+                c_print("0;36", f"  ℹ 已覆盖原远程追踪技能 ({u_str})，其 Git 追踪记录已自动解绑转为本地自建。")
+            else:
+                c_print("0;36", f"  ℹ Overwrote previously tracked skill(s) ({u_str}); remote Git tracking unbound.")
+
+        first_name = promoted[0]["global_name"]
+        if IS_ZH:
+            print(f"  {GREY}💡 提示: 其他项目可通过 'mskill {first_name}' 一键引入，或运行 'mskill -s <组名> {first_name}' 归入分组。{RESET}\n")
+        else:
+            print(f"  {GREY}💡 Tip: Reuse in any project via 'mskill {first_name}', or group with 'mskill -s <group> {first_name}'.{RESET}\n")
+
+    for item in skipped:
+        if IS_ZH:
+            c_print("1;33", f"[*] 技能 '{item['name']}' 在当前项目中已是软链接，已跳过。")
+        else:
+            c_print("1;33", f"[*] Skill '{item['name']}' is already a symlink in current project, skipped.")
+
+    for conflict in remaining_conflicts:
+        g_name = conflict["global_name"]
+        if IS_ZH:
+            c_print("1;33", f"[!] 跳过 '{conflict['name']}': 全局 ~/.local/share/mskill/{g_name} 已存在（可加 --force 覆盖或使用 --as <新名> 重命名）。", file=sys.stderr)
+        else:
+            c_print("1;33", f"[!] Skipped '{conflict['name']}': ~/.local/share/mskill/{g_name} already exists (use --force to overwrite or --as <new-name> to rename).", file=sys.stderr)
+
+    for fail in failed:
+        label = f"'{fail['name']}' " if fail.get("name") else ""
+        if IS_ZH:
+            c_print("1;31", f"[✗] 转移失败 {label}: {fail['error']}", file=sys.stderr)
+        else:
+            c_print("1;31", f"[✗] Failed to promote {label}: {fail['error']}", file=sys.stderr)
+
+    return 0 if (not failed and not remaining_conflicts) else 1
 
 def unlink_project_skills(target_skills=None, unlink_all=False):
     """Safely unlink or remove skills from current project without touching global directory."""
@@ -1630,11 +1942,6 @@ def vibecode_init_workflow(args):
             c_print("1;31", f"[mskill] Error: Target directory does not exist: {target_root}", file=sys.stderr)
         return 1
 
-    home_dir = os.path.abspath(os.path.expanduser("~"))
-    if target_root == home_dir:
-        show_home_protection_warning()
-        return 1
-
     if level is None:
         level = DEFAULT_LEVEL
         if IS_ZH:
@@ -1693,24 +2000,288 @@ def vibecode_init_workflow(args):
     return 0
 
 
-def is_in_home_dir():
-    """Check if current working directory is user's home directory."""
-    try:
-        return os.path.abspath(os.getcwd()) == os.path.abspath(os.path.expanduser("~"))
-    except Exception:
-        return False
-
-
-def show_home_protection_warning():
-    """Display bilingual warning when a project-level command is run in $HOME."""
+def _print_builtin_help():
+    """Print bilingual usage for mskill builtin command."""
     if IS_ZH:
-        c_print("1;33", "[mskill] 家目录保护：链接/拷贝/解挂等操作仅在项目目录下有效。", file=sys.stderr)
-        c_print("0;37", "  在家目录下，请使用全局管理操作（如 \033[1;36mmskill -i/-u/-d/--status/--doctor\033[0m 等）。", file=sys.stderr)
-        c_print("0;37", "  如需管理技能分组或查看已安装技能，请使用 \033[1;36mmskill -l / --status\033[0m。", file=sys.stderr)
+        print("用法: mskill builtin [list | [install] <技能名...> | --all] [--global|-g] [--dir <目录>] [--force|-f]")
+        print("\n子命令与选项:")
+        print("  list                  列出所有内置官方技能及安装状态（无参默认行为）")
+        print("  [install] <技能名...> 将指定内置官方技能拷贝到当前项目 .agents/skills/")
+        print("  -g, --global          安装到全局技能库 ~/.local/share/mskill/（之后可用 mskill 软链接或 FZF 管理）")
+        print("  -a, --all             安装全部内置官方技能")
+        print("  --dir, -C <目录>      指定目标项目目录（不可与 --global 同时使用）")
+        print("  -f, --force           目标目录已存在时强制覆盖")
+        print("\n示例:")
+        print("  mskill builtin")
+        print("  mskill builtin adaptive-skill-architect")
+        print("  mskill builtin adaptive-skill-architect --global")
+        print("  mskill builtin --all --dir ./my-app --force")
     else:
-        c_print("1;33", "[mskill] Home dir protection: link/copy/unlink/eject/dump/sync are project-level operations.", file=sys.stderr)
-        c_print("0;37", "  In the home directory, use global management commands (e.g. \033[1;36mmskill -i/-u/-d/--status/--doctor\033[0m).", file=sys.stderr)
-        c_print("0;37", "  To manage skill groups or view installed skills, use \033[1;36mmskill -l / --status\033[0m.", file=sys.stderr)
+        print("Usage: mskill builtin [list | [install] <skill_name...> | --all] [--global|-g] [--dir <dir>] [--force|-f]")
+        print("\nSubcommands & Options:")
+        print("  list                  List all built-in official skills and install status (default when no args)")
+        print("  [install] <name...>   Copy built-in official skill(s) into project .agents/skills/")
+        print("  -g, --global          Install into global library ~/.local/share/mskill/ (manageable via FZF)")
+        print("  -a, --all             Install all built-in official skills")
+        print("  --dir, -C <dir>       Specify target project directory (mutually exclusive with --global)")
+        print("  -f, --force           Overwrite existing destination if present")
+        print("\nExamples:")
+        print("  mskill builtin")
+        print("  mskill builtin adaptive-skill-architect")
+        print("  mskill builtin adaptive-skill-architect --global")
+        print("  mskill builtin --all --dir ./my-app --force")
+
+
+def _list_builtin_skills_ui():
+    """Render built-in official skills using ZFL's modern streamlined borderless layout."""
+    skills = list_builtin_skills()
+    if not skills:
+        if IS_ZH:
+            c_print("1;33", "未检测到内置官方技能。")
+        else:
+            c_print("1;33", "No built-in official skills found.")
+        return 0
+
+    CYAN = "\033[1;36m"
+    GREEN = "\033[1;32m"
+    YELLOW = "\033[1;33m"
+    BLUE = "\033[1;34m"
+    WHITE = "\033[1;37m"
+    GREY = "\033[0;90m"
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+
+    proj_skills_dir = get_project_skills_dir()
+    rows = []
+    global_count = 0
+    project_count = 0
+
+    for item in skills:
+        name = item["name"]
+        in_global = os.path.isdir(os.path.join(SKILLS_DIR, name))
+        in_project = bool(proj_skills_dir and os.path.lexists(os.path.join(proj_skills_dir, name)))
+        if in_global:
+            global_count += 1
+        if in_project:
+            project_count += 1
+
+        if in_global and in_project:
+            status_pill = f"{GREEN}● 全局+项目{RESET}" if IS_ZH else f"{GREEN}● Global+Project{RESET}"
+        elif in_global:
+            status_pill = f"{BLUE}● 全局已装{RESET}" if IS_ZH else f"{BLUE}● Global{RESET}"
+        elif in_project:
+            status_pill = f"{YELLOW}● 项目已装{RESET}" if IS_ZH else f"{YELLOW}● Project{RESET}"
+        else:
+            status_pill = f"{GREY}○ 未安装{RESET}" if IS_ZH else f"{GREY}○ Not Installed{RESET}"
+
+        trans = DEFAULT_TRANSLATIONS.get(name, {})
+        if IS_ZH and trans:
+            desc = f"{trans.get('name_zh', name)} — {trans.get('desc_zh', item['description'])}"
+        else:
+            desc = item.get("description") or ""
+        if item.get("init_command"):
+            init_tag = f" [专有初始化: {item['init_command']}]" if IS_ZH else f" [Init cmd: {item['init_command']}]"
+            desc = f"{desc}{init_tag}" if desc else init_tag.strip()
+
+        rows.append((name, status_pill, desc))
+
+    term_width = shutil.get_terminal_size((100, 24)).columns
+    header_name = "官方技能 (Official Skill)" if IS_ZH else "Official Skill"
+    header_status = "安装状态 (Status)" if IS_ZH else "Status"
+    header_desc = "说明 (Description)" if IS_ZH else "Description"
+
+    max_name_w = max((get_display_width(r[0]) for r in rows), default=24)
+    col_name_w = max(get_display_width(header_name), min(max_name_w, 30))
+    col_status_w = max(get_display_width(header_status), 16)
+    col_desc_w = max(24, term_width - (col_name_w + col_status_w + 8))
+
+    if IS_ZH:
+        print(f"\n  {BOLD}{WHITE}🏛️  mskill 内置官方技能库{RESET}  "
+              f"{CYAN}[总计: {WHITE}{len(rows)}{CYAN}]{RESET}  "
+              f"{BLUE}[● 全局已装: {WHITE}{global_count}{BLUE}]{RESET}  "
+              f"{YELLOW}[● 项目已装: {WHITE}{project_count}{YELLOW}]{RESET}\n")
+    else:
+        print(f"\n  {BOLD}{WHITE}🏛️  mskill Built-in Official Skills{RESET}  "
+              f"{CYAN}[Total: {WHITE}{len(rows)}{CYAN}]{RESET}  "
+              f"{BLUE}[● Global: {WHITE}{global_count}{BLUE}]{RESET}  "
+              f"{YELLOW}[● Project: {WHITE}{project_count}{YELLOW}]{RESET}\n")
+
+    h_name = pad_display(f"{BOLD}{WHITE}{header_name}{RESET}", col_name_w)
+    h_status = pad_display(f"{BOLD}{WHITE}{header_status}{RESET}", col_status_w)
+    h_desc = f"{BOLD}{WHITE}{header_desc}{RESET}"
+
+    divider_w = min(term_width - 4, col_name_w + col_status_w + col_desc_w + 4)
+    print(f"  {h_name}  {h_status}  {h_desc}")
+    print(f"  {GREY}{'─' * divider_w}{RESET}")
+
+    for name, status_pill, desc in rows:
+        c_name = pad_display(f"{CYAN}{truncate_display(name, col_name_w)}{RESET}", col_name_w)
+        c_status = pad_display(status_pill, col_status_w)
+        c_desc = f"{WHITE}{truncate_display(desc, col_desc_w)}{RESET}"
+        print(f"  {c_name}  {c_status}  {c_desc}")
+
+    print(f"  {GREY}{'─' * divider_w}{RESET}")
+    if IS_ZH:
+        print(f"  {GREY}💡 提示: 运行 'mskill builtin <名>' 装入当前项目，加 '-g' 装入全局；'vibecoding-driven-dev' 可用 'mskill vibecode_init' 初始化。{RESET}\n")
+    else:
+        print(f"  {GREY}💡 Tip: Run 'mskill builtin <name>' to install to project, '-g' for global; use 'mskill vibecode_init' for vibecoding-driven-dev.{RESET}\n")
+    return 0
+
+
+def cmd_list_builtin_completion():
+    """Output built-in official skill names and short descriptions for Zsh Tab completion."""
+    for item in list_builtin_skills():
+        name = item["name"]
+        trans = DEFAULT_TRANSLATIONS.get(name, {})
+        if IS_ZH and trans:
+            short_desc = trans.get("name_zh", name)
+        else:
+            short_desc = item.get("description") or "Built-in official skill"
+        if len(short_desc) > 60:
+            short_desc = short_desc[:57] + "..."
+        safe_desc = short_desc.replace(":", "\\:")
+        print(f"{name}:{safe_desc}")
+    return 0
+
+
+def builtin_skills_workflow(args):
+    """List or install built-in official skills bundled with mskill."""
+    if not args or args == ["list"]:
+        return _list_builtin_skills_ui()
+
+    to_global = False
+    install_all = False
+    force = False
+    target_dir = None
+    requested = []
+
+    idx = 0
+    if args[0] == "install":
+        idx = 1
+
+    while idx < len(args):
+        arg = args[idx]
+        if arg in ("-h", "--help"):
+            _print_builtin_help()
+            return 0
+        if arg in ("-g", "--global"):
+            to_global = True
+            idx += 1
+            continue
+        if arg in ("-a", "--all"):
+            install_all = True
+            idx += 1
+            continue
+        if arg in ("-f", "--force"):
+            force = True
+            idx += 1
+            continue
+        if arg in ("--dir", "-C"):
+            if idx + 1 >= len(args):
+                if IS_ZH:
+                    c_print("1;31", f"[mskill] 错误: 参数 {arg} 缺少目标目录。", file=sys.stderr)
+                else:
+                    c_print("1;31", f"[mskill] Error: Missing directory path after {arg}.", file=sys.stderr)
+                return 2
+            target_dir = args[idx + 1]
+            idx += 2
+            continue
+        if arg.startswith("-"):
+            if IS_ZH:
+                c_print("1;31", f"[mskill] 未知参数: {arg}", file=sys.stderr)
+            else:
+                c_print("1;31", f"[mskill] Unknown option: {arg}", file=sys.stderr)
+            return 2
+        requested.append(arg)
+        idx += 1
+
+    if to_global and target_dir is not None:
+        if IS_ZH:
+            c_print("1;31", "[mskill] 错误: --global 与 --dir 不能同时使用。", file=sys.stderr)
+        else:
+            c_print("1;31", "[mskill] Error: --global and --dir cannot be used together.", file=sys.stderr)
+        return 2
+
+    all_builtins = list_builtin_skills()
+    if install_all:
+        targets = [s["name"] for s in all_builtins]
+    else:
+        targets = requested
+
+    if not targets:
+        if IS_ZH:
+            c_print("1;31", "[mskill] 错误: 请指定要安装的官方技能名，或使用 --all。", file=sys.stderr)
+        else:
+            c_print("1;31", "[mskill] Error: Specify official skill name(s) or use --all.", file=sys.stderr)
+        _print_builtin_help()
+        return 2
+
+    available_names = [s["name"] for s in all_builtins]
+    unknown = [name for name in targets if get_builtin_skill(name) is None]
+    if unknown:
+        if IS_ZH:
+            c_print("1;31", f"[mskill] 未找到内置官方技能: {', '.join(unknown)}", file=sys.stderr)
+            print(f"可用官方技能: {', '.join(available_names)}", file=sys.stderr)
+        else:
+            c_print("1;31", f"[mskill] Unknown built-in skill(s): {', '.join(unknown)}", file=sys.stderr)
+            print(f"Available official skills: {', '.join(available_names)}", file=sys.stderr)
+        return 1
+
+    target_root = None
+    if not to_global:
+        target_root = os.path.abspath(os.path.expanduser(target_dir if target_dir is not None else os.getcwd()))
+        if not os.path.isdir(target_root):
+            if IS_ZH:
+                c_print("1;31", f"[mskill] 错误: 目标目录不存在或不是目录: {target_root}", file=sys.stderr)
+            else:
+                c_print("1;31", f"[mskill] Error: Target directory does not exist: {target_root}", file=sys.stderr)
+            return 1
+
+    scope_label = ("全局 ~/.local/share/mskill/" if to_global else f"项目 {target_root}") if IS_ZH else (
+        "Global ~/.local/share/mskill/" if to_global else f"Project {target_root}"
+    )
+    c_print("1;36", f"\n[官方技能安装] [目标: {scope_label}]" if IS_ZH else f"\n[Built-in Skill Install] [Target: {scope_label}]")
+    c_print("0;90", "─" * 56)
+
+    for name in targets:
+        try:
+            res = install_builtin_skill(
+                name,
+                target_root=target_root,
+                to_global=to_global,
+                force=force,
+                skills_dir=SKILLS_DIR,
+            )
+        except (KeyError, FileNotFoundError, OSError) as exc:
+            if IS_ZH:
+                c_print("1;31", f"  [✗] 安装 {name} 失败: {exc}", file=sys.stderr)
+            else:
+                c_print("1;31", f"  [✗] Failed to install {name}: {exc}", file=sys.stderr)
+            return 1
+
+        action = res["action"]
+        if IS_ZH:
+            labels = {
+                "installed": ("1;32", f"✓ 已安装 {res['name']}"),
+                "overwritten": ("1;32", f"✓ 已覆盖更新 {res['name']}"),
+                "skipped": ("1;33", f"• {res['name']} 已存在，已跳过（可加 --force 覆盖）"),
+            }
+        else:
+            labels = {
+                "installed": ("1;32", f"✓ Installed {res['name']}"),
+                "overwritten": ("1;32", f"✓ Overwritten {res['name']}"),
+                "skipped": ("1;33", f"• {res['name']} already exists, skipped (use --force to overwrite)"),
+            }
+        color, msg = labels[action]
+        c_print(color, f"  {msg}: {res['dest']}")
+        if res.get("init_command") and not to_global:
+            if IS_ZH:
+                c_print("0;33", f"    💡 提示: 该技能还支持使用 '{res['init_command']}' 同步写入 AGENTS.md 开发流配置。")
+            else:
+                c_print("0;33", f"    💡 Tip: You can also run '{res['init_command']}' to configure AGENTS.md workflow block.")
+
+    print()
+    return 0
 
 
 def is_repo_spec(candidate):
@@ -1782,50 +2353,35 @@ def main():
     elif cmd in ("--doctor", "doctor", "--check", "check"):
         return doctor_workflow()
 
-    # 2. Project-level mount operations (Enforce Home directory protection)
+    # 2. Target-directory mount operations (works in projects and ~ as global ~/.agents/skills/)
     elif cmd in ("--eject", "eject"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         target_skills = args if args else None
         return eject_project_skills(target_skills)
 
+    elif cmd in ("promote", "--promote", "adopt", "--adopt"):
+        return promote_project_skills(args)
+
     elif cmd in ("--unlink", "unlink", "-X"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         return unlink_project_skills(target_skills=args)
 
     elif cmd in ("--unlink-all", "unlink-all"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         return unlink_project_skills(unlink_all=True)
 
     elif cmd in ("--dump", "dump", "--export", "export"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         return export_project_skills()
 
     elif cmd in ("--reconcile", "reconcile", "--sync-manifest"):
         return reconcile_manifest_workflow()
 
     elif cmd in ("--sync", "sync"):
-        if is_in_home_dir() or not os.path.exists(os.path.join(os.getcwd(), ".skillsrc")):
+        if not os.path.exists(os.path.join(os.getcwd(), ".skillsrc")):
             return reconcile_manifest_workflow()
         return sync_project_skills()
 
     elif cmd in ("--link", "link"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         return mount_project_skills(target_skills=args, copy_entity=False)
 
     elif cmd in ("-c", "--copy", "copy"):
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
         if not args:
             c_print("1;31", "Usage: manage_skills.py --copy <skills...>", file=sys.stderr)
             return 1
@@ -1833,6 +2389,12 @@ def main():
 
     elif cmd in ("vibecode_init", "vibecode-init", "--vibecode-init"):
         return vibecode_init_workflow(args)
+
+    elif cmd in ("builtin", "--builtin", "official", "--official"):
+        return builtin_skills_workflow(args)
+
+    elif cmd == "--list-builtin-completion":
+        return cmd_list_builtin_completion()
 
     # 3. Interactive workflows (Called by FZF bindings)
     elif cmd == "--interactive-install":
@@ -1923,10 +2485,7 @@ def main():
         return install_skills_workflow(cmd, specific_skills=args if args else None)
 
     else:
-        # Default positional skills / groups to link into project
-        if is_in_home_dir():
-            show_home_protection_warning()
-            return 1
+        # Default positional skills / groups to link into current directory (.agents/skills/)
         all_targets = [cmd] + args
         return mount_project_skills(target_skills=all_targets, copy_entity=False)
 

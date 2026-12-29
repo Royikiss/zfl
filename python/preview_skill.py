@@ -15,7 +15,7 @@ if _current_dir not in sys.path:
     sys.path.insert(0, _current_dir)
 
 from skill_engine._display import strip_ansi, clean_item_id, circled_num, truncate_display, IS_ZH
-from skill_engine._store import get_zfl_data_dir, atomic_save_json, DATA_DIR
+from skill_engine._store import get_zfl_data_dir, atomic_save_json, DATA_DIR, SKILLS_DIR
 from skill_engine._translations import DEFAULT_TRANSLATIONS, load_user_translations
 from skill_engine._groups import resolve_group_targets, get_group
 from skill_engine._secrets import load_secret, save_secret, delete_secret, has_secret
@@ -400,9 +400,9 @@ def print_hotkeys_footer(is_zh):
         print(f"{CYAN}╰─────────────────────────────────────────────────────────────────────╯{RESET}")
 
 def translate_all_workflow(is_zh):
-    skills_dir = os.path.expanduser("~/.agents/skills")
+    skills_dir = SKILLS_DIR
     if not os.path.exists(skills_dir):
-        print("未检测到 ~/.agents/skills 目录。" if is_zh else "No ~/.agents/skills found.")
+        print(f"未检测到 {skills_dir} 目录。" if is_zh else f"No {skills_dir} found.")
         return 0
     cache_path = os.path.join(DATA_DIR, "skills_zh.json")
     user_translations = load_user_translations()
@@ -453,7 +453,7 @@ def cmd_force_translate(raw_items):
     if not skills:
         return 0
 
-    skills_dir = os.path.expanduser("~/.agents/skills")
+    skills_dir = SKILLS_DIR
     cache_path = os.path.join(DATA_DIR, "skills_zh.json")
     user_translations = load_user_translations()
     changed = False
@@ -511,7 +511,7 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
         return 0
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    skills_dir = os.path.expanduser("~/.agents/skills")
+    skills_dir = SKILLS_DIR
     cache_path = os.path.join(DATA_DIR, "skills_zh.json")
     user_translations = load_user_translations()
 
@@ -847,7 +847,7 @@ def main():
                 print(f"{CYAN}│{RESET}  {MAGENTA}💡 Skills contained in this group (Enter to bulk link):{RESET}\n{CYAN}│{RESET}")
         
         user_translations = load_user_translations()
-        skills_dir = os.path.expanduser("~/.agents/skills")
+        skills_dir = SKILLS_DIR
         for idx, s in enumerate(gskills):
             name_display = s
             desc_display = ""
@@ -902,7 +902,7 @@ def main():
         sys.exit(0)
 
     # Single skill preview logic
-    skills_dir = os.path.expanduser("~/.agents/skills")
+    skills_dir = SKILLS_DIR
     skill_dir = os.path.join(skills_dir, skill)
     en_path = os.path.join(skill_dir, "SKILL.md")
 

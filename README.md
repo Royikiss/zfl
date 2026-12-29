@@ -59,6 +59,7 @@ zsh/
 │   ├── update_sudo_wrapper.py        # Notify KDE desktop notification bar when update requires sudo password
 │   └── zfl_lint.py
 ├── tests/                            # Automated unit test suite
+│   ├── test_builtin.py               # Unit and facade tests for skill_engine._builtin and mskill builtin.
 │   ├── test_display.py               # Unit tests for skill_engine._display utilities.
 │   ├── test_frontmatter.py           # Unit tests for skill_engine._frontmatter.
 │   ├── test_groups.py                # Unit tests for skill_engine._groups.

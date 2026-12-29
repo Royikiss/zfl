@@ -15,9 +15,10 @@
    - 在 `~/.local/share/zfl/skills_manifest.json` 中跟踪远程仓库源、分支、Commit Hash 及子路径。
    - 采用临时文件 + `os.replace` 的 **JSON 原子写入（Atomic Write）**，杜绝进程意外中断导致元数据损坏。
    - 分组关系（`skills_groups.json`）在更新或升级时 100% 保持不变。
-3. **极速软链接、原地脱壳与安全解挂**：
+3. **极速软链接、原地脱壳、全局收编与安全解挂**：
    - **软链接（默认）**：以符号链接（`ln -s`）接入当前项目 `.agents/skills/`，全局更新项目即时生效。
    - **实体脱壳 (`mskill eject`)**：一键将当前项目中的软链接原地替换为物理独立实体副本，自由定制。
+   - **全局收编 (`mskill promote`)**：将当前项目 `.agents/skills/` 下开发的实体技能转移至 `~/.local/share/mskill/` 统一管理，并默认在原地回建软链接（与 `eject` 互为逆操作）。
    - **安全解挂 (`mskill --unlink`)**：安全解除项目中的技能挂载，绝不误删全局技能库。
 4. **团队协作与声明式依赖 (`dump` & `sync`)**：
    - **`mskill dump`**：将当前项目的技能依赖与挂载模式（软链或实体）导出至 `.skillsrc` 配置文件。
@@ -26,8 +27,11 @@
    - 深度扫描当前项目与全局：检测并修复悬空死链（Broken Symlink）、损坏的技能目录、元数据完整度及系统 CLI 依赖可用性。
 6. **标准脚手架生成器 (`mskill new <name>`)**：
    - 一秒生成符合标准规范的技能骨架，包含标准 `SKILL.md`、双语模板、`scripts/` 与 `references/` 目录。
-7. **Vibecoding-Driven 工程化开发流初始化 (`mskill vibecode_init`)**：
-   - 将精简分目录的 `vibecoding-driven-dev` 技能（内含 `sdd/`、`ddd/`、`bdd/`、`tdd/`、`implement/` 独立指南与模板）完整复制至目标项目的 `.agents/skills/`，并在 `AGENTS.md` 中幂等写入/更新 `<!-- vibecode:begin -->` 区块，按项目规模（`lite` / `standard` / `full`）锁定开发阶段。
+7. **内置官方技能库与开发流初始化 (`mskill builtin` / `mskill vibecode_init`)**：
+   - `mskill` 随 ZFL 自带两项内置官方技能（打包于 `python/skill_engine/assets/`）：
+     - **`adaptive-skill-architect`**：通用元认知技能架构师，能从历史对话、工作记录、操作演示或现有流程中发现并抽象人机协作方法论，重构为可复用、可执行、可适配的 AI Skill。
+     - **`vibecoding-driven-dev`**：源自 `dacj4n/vibecoding-driven-dev` 的精简版开发流技能（内含 `sdd/`、`ddd/`、`bdd/`、`tdd/`、`implement/` 独立指南与模板），配合 `mskill vibecode_init` 幂等写入/更新 `AGENTS.md` 中的 `<!-- vibecode:begin -->` 区块，按项目规模（`lite` / `standard` / `full`）锁定开发阶段。
+   - **与全局技能库独立**：内置官方技能打包在框架资产目录中，默认不占用 `~/.local/share/mskill/` 也不出现在 FZF 列表中；可通过 `mskill builtin` 查看安装状态，按需拷贝至当前项目 `.agents/skills/` 或使用 `-g` 安装到全局库。
 8. **全功能 FZF 交互控制台与挂载状态感知**：
    - **穿透式分组智能搜索**：搜索时自动穿透并直接检索各组内部的所有技能，搜索结果优先以展开模式展示该技能所属的分组内容及匹配统计（如 `(2 个匹配)`），一目了然。
    - **项目挂载状态胶囊**：技能行直观显示 `[🔗软链]` 或 `[📄拷贝]`；分组行显示 `[🔗:xx%, 📦:xx%]` 占比徽标（全是连接显示蓝色，全是下载拷贝显示绿色，两者兼有显示黄色），告别盲选。
@@ -52,7 +56,10 @@
 
 ```bash
 mskill [选项] [技能名称/分组名称...]
+mskill -m / --manage / manage     # 打开技能库配置/管理界面 (~/.local/share/mskill/)
 ```
+
+> **路径解耦说明**：全局技能库位于 **`~/.local/share/mskill/`**（可通过环境变量 `$MSKILL_SKILLS_DIR` 覆盖），与 Agent 全局自动加载目录 **`~/.agents/skills/`** 完全解耦。在 `~` 下执行 `mskill` 会将选中技能挂载至 `~/.agents/skills/`（全局生效）；在项目目录下执行则挂载至 `<project>/.agents/skills/`。使用 `mskill -m` 可随时打开技能库配置/管理界面而不触发挂载。
 
 ### 1. 下载、导入与安装技能 (`-i, --install`)
 ```bash
@@ -70,7 +77,7 @@ mskill -i /path/to/my-local-skill
 mskill -i
 ```
 
-### 2. 项目挂载与逆向操作 (软链接 / 脱壳 / 解挂)
+### 2. 项目挂载与逆向操作 (软链接 / 脱壳 / 全局收编 / 解挂)
 ```bash
 # 软链接引入项目 (默认)
 mskill caveman diagnose
@@ -79,6 +86,12 @@ mskill startup                    # 引入整个分组
 # 原地脱壳：将软链接转为独立实体副本
 mskill eject video-generator
 mskill eject                      # 脱壳当前项目全部软链接技能
+
+# 全局收编：将在项目内新建的实体技能转移到全局纳管（默认回建软链接）
+mskill promote                    # 自动识别或交互选择当前项目实体技能
+mskill promote my-workflow        # 移入全局 ~/.local/share/mskill/ 并保留项目软链接
+mskill promote my-flow --as team-flow  # 重命名后转移至全局
+mskill promote my-workflow --no-link   # 仅移入全局，不在项目保留软链接
 
 # 从当前项目中安全解挂 (不影响全局)
 mskill --unlink video-generator
@@ -143,8 +156,50 @@ mskill -v
 mskill --translate-all
 ```
 
-### 8. 初始化 Vibecoding-Driven 开发流 (`vibecode_init`)
+### 8. 内置官方技能管理与开发流初始化 (`builtin` / `vibecode_init`)
+
+`mskill` 在 `python/skill_engine/assets/` 中自带官方精选技能，独立于 `~/.local/share/mskill/` 全局库管理。
+
+#### 8.1 通用管理：`mskill builtin`
+
+当前内置官方技能：
+- **`adaptive-skill-architect`**：通用元认知 Skill 架构师（从对话、工作记录、演示或已有流程中提炼并重构可复用 Skill）。
+- **`vibecoding-driven-dev`**：按“规格 → 建模 → 场景 → 测试 → 实现”推进 AI 编码的工程化工作流技能。
+
 ```bash
+# 查看所有内置官方技能及当前全局/项目安装状态
+mskill builtin
+
+# 将官方技能拷贝到当前项目的 .agents/skills/
+mskill builtin adaptive-skill-architect
+
+# 安装到全局技能库 ~/.local/share/mskill/（之后可用 mskill 软链接到任意项目或 FZF 管理）
+mskill builtin adaptive-skill-architect --global
+
+# 安装全部内置官方技能到指定项目目录，并强制覆盖已有目录
+mskill builtin --all --dir ./my-app --force
+
+# 查看 builtin 命令详细参数
+mskill builtin --help
+```
+
+- **命令别名与选项**：支持 `builtin` / `--builtin` / `official` / `--official`；可选子命令 `list` / `install`；选项支持 `--global`/`-g`、`--all`/`-a`、`--dir`/`-C <目录>`、`--force`/`-f`。
+- **全局 Agent 安装**：在 `$HOME` 下执行且未指定 `--global` 或 `--dir` 时，将技能安装到全局 Agent 目录 `~/.agents/skills/`（与技能库 `~/.local/share/mskill/` 解耦）。
+
+#### 8.2 专有初始化：`mskill vibecode_init`（针对 `vibecoding-driven-dev`）
+
+除复制 `.agents/skills/vibecoding-driven-dev` 外，还会在项目根 `AGENTS.md` 中幂等维护流程区块：
+
+| 档位 | 适用场景 | 阶段流程 | 别名 |
+| --- | --- | --- | --- |
+| `lite` | 小项目 / 脚本 | `sdd → tdd → implement` | `small` / `s` / `小` |
+| `standard`（默认） | 业务功能模块 | `sdd → bdd → tdd → implement` | `medium` / `m` / `中` |
+| `full` | 复杂 / 多模块系统 | `sdd → ddd → bdd → tdd → implement` | `large` / `l` / `大` |
+
+```bash
+# 查看档位详情与参数说明
+mskill vibecode_init --help
+
 # 小项目 / 脚本：sdd → tdd → implement
 mskill vibecode_init lite
 
@@ -158,6 +213,12 @@ mskill vibecode_init full ./my-app
 mskill vibecode_init standard --force
 ```
 
+**命令别名、选项与行为约定**：
+- **命令与选项别名**：支持 `vibecode_init` / `vibecode-init` / `--vibecode-init`；强制覆盖支持 `--force` / `-f`；查看帮助支持 `--help` / `-h`。
+- **幂等更新与档位切换**：不加 `--force` 重复执行时，若 `<target>/.agents/skills/vibecoding-driven-dev` 已存在会跳过目录覆盖，但仍会更新 `AGENTS.md` 中的 `<!-- vibecode:begin --> ... <!-- vibecode:end -->` 区块（便于切换档位而保留本地修改）。
+- **全局生效**：目标目录解析为 `$HOME` 时，直接安装到 `~/.agents/skills/` 并更新 `~/AGENTS.md`。
+- **阶段产出物位置**：遵循 `docs/vibe/<feature>/` 目录约定——`spec.md`（SDD）、`domain.md`（DDD）、`<feature>.feature`（BDD）、`tests.md`（TDD 测试清单）。
+
 ---
 
 ## 🏗️ 系统三层架构设计规范 (Architecture Foundation)
@@ -169,14 +230,14 @@ flowchart TD
     subgraph "1. Shell 交互层 (functions/mskill.zsh)"
         User[用户执行命令] --> ShellGuard{快速路径判定}
         ShellGuard -->|"-h / --help"| ShellHelp[原生极速直出帮助]
-        ShellGuard -->|"无参数 / 单独 -c"| FZFUI[FZF 全功能交互式控制台]
+        ShellGuard -->|"无参数 / -c / -m"| FZFUI[FZF 全功能交互式控制台]
         ShellGuard -->|"所有带参命令行"| Forward[透明转发: python3 manage_skills.py "$@"]
         FZFUI -->|用户选定操作| Forward
     end
 
     subgraph "2. 统一调度门面层 (python/manage_skills.py)"
         Forward --> Facade[Unified Dispatch Facade]
-        Facade --> HomeGuard[家目录安全防护拦截]
+        Facade --> LibGuard[技能库自覆盖防护]
         Facade --> SmartDetect[Git / URL / 简写智能识别]
         Facade --> Lifecycle[生命周期管理: install / update / doctor / new]
     end
@@ -184,6 +245,8 @@ flowchart TD
     subgraph "3. 核心领域引擎层 (python/skill_engine/)"
         Facade --> GroupsEngine[_groups.py: 分组 CRUD / 双向目标解析 / 补全生成]
         Facade --> MountEngine[_mount.py: 项目挂载 / 脱壳 / 解绑 / .skillsrc 对齐]
+        Facade --> BuiltinEngine[_builtin.py: 内置官方技能发现与安装]
+        Facade --> VibecodeEngine[_vibecode.py: 内置 vibecoding-driven-dev 复制 / AGENTS.md 区块管理]
         Facade --> DisplayEngine[_display.py: 现代流线型无框排版 / 宽字符对齐]
         GroupsEngine --> StoreEngine[_store.py: 原子 JSON 读写与缓存]
         MountEngine --> StoreEngine
@@ -197,10 +260,11 @@ flowchart TD
    - **透明转发机制（Transparent Forwarding）**：所有非帮助的带参命令行调用，直接透明转发给 Python 统一门面处理。
 2. **统一调度中枢门面 (`python/manage_skills.py`)**：
    - **单一真实源（Single Source of Truth）**：作为整个体系唯一的外部调用接缝（Unified Seam），集中管理所有命令定义、参数校验、异常退出码与交互工作流。
-   - **智能识别与安全防护**：内置家目录防御机制（Home Directory Protection）防止破坏全局技能库，内置仓库模式智能感知（Smart Auto-detection）实现免 `-i` 直接安装。
+   - **智能识别与路径解耦**：技能库（`~/.local/share/mskill/`）与 Agent 全局加载目录（`~/.agents/skills/`）完全解耦，内置仓库模式智能感知（Smart Auto-detection）实现免 `-i` 直接安装。使用 `-m / --manage` 可随时打开技能库配置管理界面。
 3. **下沉核心领域引擎 (`python/skill_engine/`)**：
    - **`_groups.py`（分组管理引擎）**：负责分组 CRUD、有序/无序属性维护、混合技能/分组目标展开解析（`resolve_group_targets`）及 Tab 补全数据格式化。
    - **`_mount.py`（项目挂载引擎）**：负责向上回溯定位 Git 根目录、软链接与实体副本挂载、原地脱壳（`eject`）、安全解绑（`unlink`）与 `.skillsrc` 声明式清单导出与对齐。
+   - **`_builtin.py`（内置官方技能引擎）**：负责扫描 `python/skill_engine/assets/` 下的内置官方技能（`adaptive-skill-architect`、`vibecoding-driven-dev`），并拷贝至目标项目或全局库。
    - **`_vibecode.py`（Vibecoding 初始化引擎）**：负责打包复制内置精简版 `vibecoding-driven-dev` 技能，并按 `lite` / `standard` / `full` 档位幂等更新目标项目的 `AGENTS.md`。
    - **`_store.py`（数据存储引擎）**：负责所有全局配置与清单的原子安全持久化（Atomic Write）。
    - **`_display.py`（终端渲染引擎）**：封装现代流线型无框排版规范与宽字符（CJK）真实视觉宽度精确对齐算法。

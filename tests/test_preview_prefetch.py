@@ -24,8 +24,9 @@ def test_prefetch_translations_shows_progress_and_saves(tmp_path, capsys):
         saved["path"] = path
         saved["data"] = obj
 
-    with patch("os.path.expanduser", return_value=str(skills_dir)), \
+    with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
+         patch.object(preview_skill, "load_secret", return_value=""), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
          patch.object(preview_skill, "translate_text", side_effect=lambda t: f"译:{t}"), \
          patch.object(preview_skill, "atomic_save_json", side_effect=fake_save):
@@ -48,8 +49,9 @@ def test_prefetch_translations_handles_keyboard_interrupt(tmp_path, capsys):
     data_dir = tmp_path / "zfl_data"
     data_dir.mkdir(parents=True)
 
-    with patch("os.path.expanduser", return_value=str(skills_dir)), \
+    with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
+         patch.object(preview_skill, "load_secret", return_value=""), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
          patch("concurrent.futures.as_completed", side_effect=KeyboardInterrupt):
         preview_skill.prefetch_translations(["alpha-skill"], is_zh=True)
@@ -145,7 +147,7 @@ def test_prefetch_translations_batches_group_in_single_gemini_request(tmp_path, 
         def read(self):
             return raw_api_resp
 
-    with patch("os.path.expanduser", return_value=str(skills_dir)), \
+    with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
          patch.object(preview_skill, "load_secret", return_value="secret-gemini-key"), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
