@@ -19,73 +19,57 @@ from skill_engine._store import get_zfl_data_dir, atomic_save_json, DATA_DIR, SK
 from skill_engine._translations import DEFAULT_TRANSLATIONS, load_user_translations
 from skill_engine._groups import resolve_group_targets, get_group
 from skill_engine._secrets import load_secret, save_secret, delete_secret, has_secret
+from skill_engine._llm import (
+    LLM_PROVIDERS,
+    call_llm_json,
+    clear_llm_config,
+    get_last_llm_error,
+    get_llm_status_summary,
+    list_llm_models,
+    normalize_provider,
+    resolve_llm_config,
+    save_llm_config,
+)
 
 DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 DEFAULT_GEMINI_THINKING_LEVEL = "LOW"
 _LAST_GEMINI_ERROR = ""
 
 
+def _get_llm_effective_config():
+    """Resolve effective LLM config while honoring preview_skill.load_secret patches in tests."""
+    cfg = resolve_llm_config()
+    if not cfg.get("api_key"):
+        patched_key = load_secret("gemini_api_key")
+        if patched_key:
+            cfg = dict(cfg)
+            cfg["api_key"] = patched_key
+            cfg["has_api_key"] = True
+            if not cfg.get("base_url"):
+                cfg["provider"] = "gemini-native"
+                cfg["protocol"] = "gemini-native"
+                cfg["base_url"] = LLM_PROVIDERS["gemini-native"]["base_url"]
+            if not cfg.get("model"):
+                cfg["model"] = (os.environ.get("ZFL_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+    return cfg
+
+
 def _get_gemini_config():
-    """Return (api_key, model) for Gemini API from encrypted secret store."""
-    api_key = load_secret("gemini_api_key")
-    model = (os.environ.get("ZFL_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
-    return api_key, model
+    """Return (api_key, model) for the active LLM (or legacy Gemini API key)."""
+    cfg = _get_llm_effective_config()
+    return cfg.get("api_key", ""), cfg.get("model") or DEFAULT_GEMINI_MODEL
 
 
 def _call_gemini_json(prompt, timeout=15):
-    """Call Gemini REST generateContent expecting a JSON response."""
+    """Call the configured LLM API (OpenAI-compatible or Gemini native) expecting JSON."""
     global _LAST_GEMINI_ERROR
     _LAST_GEMINI_ERROR = ""
-    api_key, model = _get_gemini_config()
-    if not api_key:
+    cfg = _get_llm_effective_config()
+    if not cfg.get("api_key") and "localhost" not in (cfg.get("base_url") or "") and "127.0.0.1" not in (cfg.get("base_url") or ""):
         return None
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model)}:generateContent"
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json",
-            "thinkingConfig": {
-                "thinkingLevel": DEFAULT_GEMINI_THINKING_LEVEL,
-            },
-        },
-    }
-    data = json.dumps(payload).encode("utf-8")
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": api_key,
-    }
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            res = json.loads(response.read().decode("utf-8"))
-        candidates = res.get("candidates") or []
-        if not candidates:
-            _LAST_GEMINI_ERROR = "empty candidates"
-            return None
-        parts = candidates[0].get("content", {}).get("parts") or []
-        raw_text = "".join(p.get("text", "") for p in parts).strip()
-        if not raw_text:
-            _LAST_GEMINI_ERROR = "empty response text"
-            return None
-        if raw_text.startswith("```"):
-            raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.DOTALL).strip()
-        return json.loads(raw_text)
-    except urllib.error.HTTPError as e:
-        detail = f"HTTP {e.code}"
-        try:
-            err_body = json.loads(e.read().decode("utf-8"))
-            msg = err_body.get("error", {}).get("message", "")
-            if msg:
-                detail = f"HTTP {e.code}: {msg.splitlines()[0][:80]}"
-        except Exception:
-            pass
-        _LAST_GEMINI_ERROR = detail
-        return None
-    except Exception as e:
-        _LAST_GEMINI_ERROR = str(e)[:80] or type(e).__name__
-        return None
+    result = call_llm_json(prompt, timeout=timeout, config=cfg)
+    _LAST_GEMINI_ERROR = get_last_llm_error()
+    return result
 
 
 def translate_via_gemini(text, to_lang='zh-CN'):
@@ -296,11 +280,16 @@ def translate_text(text, to_lang='zh-CN'):
         chunks.append(current)
 
     translated_parts = []
+    any_translated = False
     for chunk in chunks:
         part = translate_via_mymemory(chunk, to_lang)
-        translated_parts.append(part if part else chunk)
+        if part and part.strip() and part.strip().lower() != chunk.strip().lower():
+            translated_parts.append(part.strip())
+            any_translated = True
+        else:
+            translated_parts.append(chunk)
 
-    return " ".join(translated_parts) if translated_parts else None
+    return " ".join(translated_parts) if any_translated else None
 
 def parse_md_content(path):
     """
@@ -426,10 +415,12 @@ def translate_all_workflow(is_zh):
         en_name = en_meta.get("name") or s
         en_desc = en_meta.get("description") or ""
         zh_name, zh_desc = translate_skill_metadata(en_name, en_desc)
-        if zh_name or zh_desc:
+        has_real_name = bool(zh_name and zh_name.strip().lower() != en_name.strip().lower())
+        has_real_desc = bool(zh_desc and zh_desc.strip().lower() != en_desc.strip().lower())
+        if has_real_name or has_real_desc:
             user_translations[s] = {
-                "name_zh": zh_name or en_name,
-                "desc_zh": zh_desc or en_desc
+                "name_zh": zh_name if has_real_name else en_name,
+                "desc_zh": zh_desc if has_real_desc else en_desc
             }
             success += 1
             print(f"  \033[1;32m✓\033[0m {s} -> {zh_name or en_name}")
@@ -535,8 +526,11 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
     total = len(pending)
     is_tty = hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
     api_key, model = _get_gemini_config()
-    if api_key:
-        engine_label = f"Gemini AI ({model}, thinking=low)"
+    eff_cfg = _get_llm_effective_config()
+    provider_name = eff_cfg.get("provider") or "gemini-native"
+    use_llm = bool(api_key or ("localhost" in (eff_cfg.get("base_url") or "") or "127.0.0.1" in (eff_cfg.get("base_url") or "")))
+    if use_llm:
+        engine_label = f"AI ({provider_name} / {model})"
         print(f"⏳ 正在使用 {engine_label} 聚合翻译 {total} 个技能（单次请求，按 Ctrl+C 可跳过）...")
     else:
         print(f"⏳ 正在使用 在线翻译 为 {total} 个技能预抓取中文翻译（按 Ctrl+C 可跳过）...")
@@ -549,7 +543,7 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
     remaining = list(pending)
     allow_gemini_fallback = True
 
-    if api_key:
+    if use_llm:
         batch_size = 30
         unmapped = []
         spinner_frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
@@ -564,7 +558,7 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
                     if is_tty:
                         elapsed = time.monotonic() - start_ts
                         frame = spinner_frames[spin_idx % len(spinner_frames)]
-                        sys.stdout.write(f"\r\033[K  [{frame}] 正在等待 Gemini AI 响应... ({elapsed:.1f}s)")
+                        sys.stdout.write(f"\r\033[K  [{frame}] 正在等待 {provider_name} AI 响应... ({elapsed:.1f}s)")
                         sys.stdout.flush()
                         spin_idx += 1
                     time.sleep(0.2)
@@ -574,7 +568,7 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
                     if is_tty:
                         sys.stdout.write("\r\033[K")
                         sys.stdout.flush()
-                    print(f"⚠️  Gemini 请求失败 ({_LAST_GEMINI_ERROR})，正在回退到标准翻译...")
+                    print(f"⚠️  {provider_name} 请求失败 ({_LAST_GEMINI_ERROR})，正在回退到标准翻译...")
                 for s, en_name, en_desc in chunk:
                     pair = batch_res.get(s)
                     if pair and (pair[0] or pair[1]):
@@ -610,11 +604,13 @@ def prefetch_translations(skill_names, is_zh=True, force=False):
                 done += 1
                 try:
                     s, en_name, en_desc, zh_name, zh_desc = future.result()
-                    if zh_name or zh_desc:
+                    has_real_name = bool(zh_name and zh_name.strip().lower() != en_name.strip().lower())
+                    has_real_desc = bool(zh_desc and zh_desc.strip().lower() != en_desc.strip().lower())
+                    if has_real_name or has_real_desc:
                         if s not in user_translations:
                             user_translations[s] = {}
-                        user_translations[s]["name_zh"] = zh_name or en_name
-                        user_translations[s]["desc_zh"] = zh_desc or en_desc
+                        user_translations[s]["name_zh"] = zh_name if has_real_name else en_name
+                        user_translations[s]["desc_zh"] = zh_desc if has_real_desc else en_desc
                         changed = True
                         success += 1
                 except Exception:
@@ -737,6 +733,200 @@ def cmd_clear_gemini_key(is_zh=True):
         print("✓ 已清除本地加密存储的 Gemini API Key。" if is_zh else "✓ Cleared stored Gemini API Key.")
     else:
         print("提示: 当前未存储 Gemini API Key。" if is_zh else "Notice: No Gemini API Key was stored.")
+    return 0
+
+
+def cmd_llm_status(is_zh=True):
+    """Display active LLM API configuration without revealing secrets."""
+    s = get_llm_status_summary()
+    if is_zh:
+        state = "已配置" if s["configured"] else "未完整配置"
+        key_state = "已加密存储" if s["has_api_key"] else "未设置"
+        if s.get("using_legacy_gemini"):
+            key_state += "（兼容旧 gemini_api_key）"
+        print(f"LLM 状态: {state}")
+        print(f"  Provider : {s['provider']} ({s['protocol']})")
+        print(f"  Base URL : {s['base_url'] or '(未设置)'}")
+        print(f"  Model    : {s['model'] or '(未设置)'}")
+        print(f"  API Key  : {key_state}")
+    else:
+        state = "Configured" if s["configured"] else "Incomplete"
+        key_state = "Encrypted" if s["has_api_key"] else "Not set"
+        if s.get("using_legacy_gemini"):
+            key_state += " (legacy gemini_api_key)"
+        print(f"LLM Status: {state}")
+        print(f"  Provider : {s['provider']} ({s['protocol']})")
+        print(f"  Base URL : {s['base_url'] or '(not set)'}")
+        print(f"  Model    : {s['model'] or '(not set)'}")
+        print(f"  API Key  : {key_state}")
+    return 0
+
+
+def cmd_clear_llm(is_zh=True):
+    """Clear custom LLM config and encrypted API key."""
+    clear_llm_config(clear_legacy_gemini=False)
+    print("✓ 已清除自定义 LLM API 配置与密钥（保留旧 gemini_api_key 如存在）。" if is_zh else "✓ Cleared custom LLM API config and encrypted key.")
+    return 0
+
+
+def cmd_llm_test(is_zh=True):
+    """Send a minimal JSON round-trip test to the configured LLM API."""
+    cfg = resolve_llm_config()
+    print(
+        f"⏳ 正在测试连接: {cfg['provider']} ({cfg['protocol']}) | {cfg['base_url']} | {cfg['model']} ..."
+        if is_zh
+        else f"⏳ Testing LLM: {cfg['provider']} ({cfg['protocol']}) | {cfg['base_url']} | {cfg['model']} ..."
+    )
+    res = call_llm_json('Return JSON only: {"ok": true, "msg": "pong"}', timeout=15, config=cfg)
+    if isinstance(res, dict) and res.get("ok") is True:
+        print("✓ 连接成功！LLM API 响应正常。" if is_zh else "✓ Connection succeeded! LLM API responded properly.")
+        return 0
+    err = get_last_llm_error() or "invalid JSON response"
+    print(f"[✗] 测试失败: {err}" if is_zh else f"[✗] Test failed: {err}")
+    return 1
+
+
+def cmd_set_llm(args=None, is_zh=True):
+    """Configure custom or preset LLM API (openai, grok, gemini, deepseek, openrouter, custom)."""
+    args = list(args or [])
+    if "--status" in args:
+        return cmd_llm_status(is_zh)
+    if "--test" in args:
+        return cmd_llm_test(is_zh)
+    if "--clear" in args:
+        return cmd_clear_llm(is_zh)
+
+    provider = None
+    base_url = None
+    model = None
+    api_key = None
+    protocol = None
+
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok in ("--provider", "-p") and i + 1 < len(args):
+            provider = args[i + 1]
+            i += 2
+        elif tok in ("--base-url", "--url") and i + 1 < len(args):
+            base_url = args[i + 1]
+            i += 2
+        elif tok in ("--model", "-m") and i + 1 < len(args):
+            model = args[i + 1]
+            i += 2
+        elif tok in ("--api-key", "--key") and i + 1 < len(args):
+            api_key = args[i + 1]
+            i += 2
+        elif tok == "--protocol" and i + 1 < len(args):
+            protocol = args[i + 1]
+            i += 2
+        else:
+            print(
+                f"用法: mskill --set-llm [--provider openai|grok|gemini|gemini-native|deepseek|openrouter|custom] [--base-url URL] [--model MODEL] [--api-key KEY] [--status|--test|--clear]"
+                if is_zh
+                else "Usage: mskill --set-llm [--provider openai|grok|gemini|gemini-native|deepseek|openrouter|custom] [--base-url URL] [--model MODEL] [--api-key KEY] [--status|--test|--clear]"
+            )
+            return 1
+
+    # Interactive wizard when no flags were supplied
+    if all(v is None for v in (provider, base_url, model, api_key, protocol)):
+        preset_keys = ["openai", "grok", "gemini", "gemini-native", "deepseek", "openrouter", "custom"]
+        print("请选择 AI 平台预设:" if is_zh else "Select LLM provider preset:")
+        for idx, pk in enumerate(preset_keys, 1):
+            pinfo = LLM_PROVIDERS[pk]
+            hint = pinfo["base_url"] or ("自定义地址" if is_zh else "custom base URL")
+            print(f"  {idx}. {pk:<14} {pinfo['label']} ({hint})")
+        try:
+            choice = input("输入编号或名称 (默认 custom): " if is_zh else "Enter number or name (default custom): ").strip()
+            if not choice:
+                provider = "custom"
+            elif choice.isdigit() and 1 <= int(choice) <= len(preset_keys):
+                provider = preset_keys[int(choice) - 1]
+            else:
+                provider = normalize_provider(choice)
+
+            preset = LLM_PROVIDERS.get(provider, LLM_PROVIDERS["custom"])
+            default_url = preset.get("base_url", "")
+            url_prompt = (
+                f"API Base URL (回车使用 {default_url}): " if default_url else "API Base URL (例如 https://api.openai.com/v1): "
+            ) if is_zh else (
+                f"API Base URL (Enter for {default_url}): " if default_url else "API Base URL (e.g. https://api.openai.com/v1): "
+            )
+            raw_url = input(url_prompt).strip()
+            base_url = raw_url or default_url
+
+            key_prompt = "API Key (输入已隐藏，回车留空保持不变): " if is_zh else "API Key (hidden, Enter to keep/skip): "
+            raw_key = getpass.getpass(key_prompt).strip()
+            api_key = raw_key if raw_key else None
+
+            # Use entered key or existing stored key to auto-fetch model list
+            eff_cfg = resolve_llm_config()
+            fetch_key = api_key if api_key is not None else eff_cfg.get("api_key", "")
+            fetch_proto = preset.get("protocol")
+            if base_url and "generativelanguage.googleapis.com" in base_url.lower() and "/openai" not in base_url.lower():
+                fetch_proto = "gemini-native"
+            elif not fetch_proto:
+                fetch_proto = "openai"
+
+            models = []
+            fetch_err = ""
+            if base_url:
+                print("⏳ 正在从 API 获取可用模型列表..." if is_zh else "⏳ Fetching available models from API...")
+                models, fetch_err = list_llm_models(base_url=base_url, api_key=fetch_key, protocol=fetch_proto)
+
+            default_model = preset.get("default_model", "")
+            if models:
+                print(f"✓ 获取到 {len(models)} 个模型:" if is_zh else f"✓ Found {len(models)} models:")
+                for idx, m_id in enumerate(models, 1):
+                    print(f"  {idx}. {m_id}")
+                model_prompt = (
+                    f"选择模型编号或直接输入模型名 (回车使用 {models[0]}): "
+                    if is_zh
+                    else f"Select model number or enter name (Enter for {models[0]}): "
+                )
+                raw_model = input(model_prompt).strip()
+                if not raw_model:
+                    model = models[0]
+                elif raw_model.isdigit() and 1 <= int(raw_model) <= len(models):
+                    model = models[int(raw_model) - 1]
+                else:
+                    model = raw_model
+            else:
+                if fetch_err:
+                    print(
+                        f"⚠️  自动获取模型列表失败 ({fetch_err})，请手动输入模型名称。"
+                        if is_zh
+                        else f"⚠️  Could not fetch model list ({fetch_err}), please enter model name manually."
+                    )
+                model_prompt = (
+                    f"模型名称 Model (回车使用 {default_model}): " if default_model else "模型名称 Model (例如 gpt-4o-mini / grok-4.7): "
+                ) if is_zh else (
+                    f"Model name (Enter for {default_model}): " if default_model else "Model name (e.g. gpt-4o-mini / grok-4.7): "
+                )
+                raw_model = input(model_prompt).strip()
+                model = raw_model or default_model
+        except (KeyboardInterrupt, EOFError):
+            print()
+            return 0
+
+    ok, saved_cfg = save_llm_config(
+        provider=provider,
+        base_url=base_url,
+        model=model,
+        api_key=api_key,
+        protocol=protocol,
+    )
+    if not ok:
+        print("[✗] 保存 LLM 配置失败。" if is_zh else "[✗] Failed to save LLM configuration.")
+        return 1
+
+    print(
+        f"✓ LLM 配置已保存: {saved_cfg.get('provider')} ({saved_cfg.get('protocol')}) | {saved_cfg.get('base_url')} | {saved_cfg.get('model')}"
+        if is_zh
+        else f"✓ LLM config saved: {saved_cfg.get('provider')} ({saved_cfg.get('protocol')}) | {saved_cfg.get('base_url')} | {saved_cfg.get('model')}"
+    )
+    if api_key is not None:
+        print("✓ API Key 已加密保存至本地安全存储（权限 600）。" if is_zh else "✓ API Key encrypted and saved locally (mode 600).")
     return 0
 
 def main():

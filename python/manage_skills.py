@@ -2459,6 +2459,22 @@ def main():
         import preview_skill
         return preview_skill.cmd_translate_group(args, IS_ZH)
 
+    elif cmd in ("--set-llm", "--llm-config", "--llm"):
+        import preview_skill
+        return preview_skill.cmd_set_llm(args, IS_ZH)
+
+    elif cmd in ("--llm-status",):
+        import preview_skill
+        return preview_skill.cmd_llm_status(IS_ZH)
+
+    elif cmd in ("--llm-test",):
+        import preview_skill
+        return preview_skill.cmd_llm_test(IS_ZH)
+
+    elif cmd in ("--clear-llm", "--rm-llm"):
+        import preview_skill
+        return preview_skill.cmd_clear_llm(IS_ZH)
+
     elif cmd in ("--set-gemini-key", "--gemini-key"):
         import preview_skill
         return preview_skill.cmd_set_gemini_key(args, IS_ZH)

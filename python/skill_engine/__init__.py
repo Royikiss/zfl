@@ -36,6 +36,11 @@ from ._builtin import (
     ASSETS_ROOT, BUILTIN_INIT_COMMANDS,
     list_builtin_skills, get_builtin_skill, install_builtin_skill
 )
+from ._llm import (
+    LLM_CONFIG_FILE, LLM_PROVIDERS, PROVIDER_ALIASES,
+    resolve_llm_config, save_llm_config, clear_llm_config,
+    call_llm_json, list_llm_models, get_last_llm_error, get_llm_status_summary
+)
 
 __all__ = [
     "strip_ansi", "clean_item_id", "get_display_width", "pad_display",
@@ -60,4 +65,7 @@ __all__ = [
     "resolve_level", "render_agents_block", "upsert_agents_md", "install_vibecode",
     "ASSETS_ROOT", "BUILTIN_INIT_COMMANDS",
     "list_builtin_skills", "get_builtin_skill", "install_builtin_skill",
+    "LLM_CONFIG_FILE", "LLM_PROVIDERS", "PROVIDER_ALIASES",
+    "resolve_llm_config", "save_llm_config", "clear_llm_config",
+    "call_llm_json", "list_llm_models", "get_last_llm_error", "get_llm_status_summary",
 ]

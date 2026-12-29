@@ -90,6 +90,10 @@ mskill (Manage Skill) - AI Agent 技能全生命周期管理与工程化协作�
   builtin, official [技能名...]     查看或安装内置官方技能 (vibecoding-driven-dev, adaptive-skill-architect)
   --translate-all                   批量拉取全局未翻译技能的中文双语卡片
   --translate-group <组名...>       批量拉取指定分组内未翻译技能的中文双语卡片（带进度条）
+  --set-llm [--provider p]          交互式或参数配置通用 AI 大模型 API（OpenAI/Grok/Gemini/DeepSeek/自定义）
+  --llm-status                      查看当前 LLM API 配置状态（不显示密钥）
+  --llm-test                        测试当前 LLM API 连通性与 JSON 输出
+  --clear-llm                       清除自定义 LLM API 配置与加密密钥
   --set-gemini-key [--status]       交互式加密配置 Gemini API Key（或查看配置状态）
   --clear-gemini-key                清除本地加密存储的 Gemini API Key
   -s, --group-set <组名> [--ordered] <技能...>
@@ -179,6 +183,10 @@ Options:
   builtin, official [skill...]      List or install built-in official skills (vibecoding-driven-dev, adaptive-skill-architect)
   --translate-all                   Batch fetch Chinese translations for all skills
   --translate-group <grp...>        Batch fetch Chinese translations for skills in specified group(s)
+  --set-llm [--provider p]          Configure custom or preset LLM API (OpenAI/Grok/Gemini/DeepSeek/custom)
+  --llm-status                      Show current LLM API config status (without revealing key)
+  --llm-test                        Test connectivity and JSON output of configured LLM API
+  --clear-llm                       Clear custom LLM API config and encrypted key
   --set-gemini-key [--status]       Securely encrypt and store Gemini API Key (or check status)
   --clear-gemini-key                Remove stored Gemini API Key
   -s, --group-set <grp> [--ordered] <skills...>
@@ -252,6 +260,10 @@ _mskill() {
             '--sync-manifest:扫描未登记本地技能并与远程 Git 仓库对齐同步元数据'
             '--translate-all:批量拉取所有未翻译技能的中文译名'
             '--translate-group:批量拉取指定分组内未翻译技能的中文译名'
+            '--set-llm:配置通用 AI 大模型 API (OpenAI/Grok/Gemini/DeepSeek/自定义)'
+            '--llm-status:查看当前 LLM API 配置状态'
+            '--llm-test:测试当前 LLM API 连通性'
+            '--clear-llm:清除自定义 LLM API 配置与密钥'
             '--set-gemini-key:交互式加密配置 Gemini API Key'
             '--clear-gemini-key:清除本地加密存储的 Gemini API Key'
             '-s:创建或修改技能分组'
@@ -317,6 +329,10 @@ _mskill() {
             '--sync-manifest:Scan and reconcile untracked skills with remote Git repos'
             '--translate-all:Batch pre-fetch Chinese translations'
             '--translate-group:Batch pre-fetch Chinese translations for a skill group'
+            '--set-llm:Configure custom or preset LLM API (OpenAI/Grok/Gemini/DeepSeek/custom)'
+            '--llm-status:Show current LLM API config status'
+            '--llm-test:Test connectivity of configured LLM API'
+            '--clear-llm:Clear custom LLM API config and encrypted key'
             '--set-gemini-key:Securely encrypt and store Gemini API Key'
             '--clear-gemini-key:Remove stored Gemini API Key'
             '-s:Create or modify a skill group'

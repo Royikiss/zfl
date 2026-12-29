@@ -63,6 +63,7 @@ zsh/
 │   ├── test_display.py               # Unit tests for skill_engine._display utilities.
 │   ├── test_frontmatter.py           # Unit tests for skill_engine._frontmatter.
 │   ├── test_groups.py                # Unit tests for skill_engine._groups.
+│   ├── test_llm.py                   # Unit tests for skill_engine._llm unified LLM API client.
 │   ├── test_manage_skills_facade.py  # Unit tests for manage_skills unified dispatch facade.
 │   ├── test_metadata_engine.py       # Unit tests for the ZFL Metadata Engine Module.
 │   ├── test_mount.py                 # Unit tests for skill_engine._mount.

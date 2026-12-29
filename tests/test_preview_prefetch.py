@@ -24,8 +24,10 @@ def test_prefetch_translations_shows_progress_and_saves(tmp_path, capsys):
         saved["path"] = path
         saved["data"] = obj
 
+    empty_cfg = {"provider": "custom", "protocol": "openai", "base_url": "", "model": "", "api_key": "", "has_api_key": False, "timeout": 10}
     with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
+         patch.object(preview_skill, "resolve_llm_config", return_value=empty_cfg), \
          patch.object(preview_skill, "load_secret", return_value=""), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
          patch.object(preview_skill, "translate_text", side_effect=lambda t: f"译:{t}"), \
@@ -49,8 +51,10 @@ def test_prefetch_translations_handles_keyboard_interrupt(tmp_path, capsys):
     data_dir = tmp_path / "zfl_data"
     data_dir.mkdir(parents=True)
 
+    empty_cfg = {"provider": "custom", "protocol": "openai", "base_url": "", "model": "", "api_key": "", "has_api_key": False, "timeout": 10}
     with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
+         patch.object(preview_skill, "resolve_llm_config", return_value=empty_cfg), \
          patch.object(preview_skill, "load_secret", return_value=""), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
          patch("concurrent.futures.as_completed", side_effect=KeyboardInterrupt):
@@ -93,7 +97,9 @@ def test_translate_skill_metadata_uses_gemini_when_key_set():
             return b'{"candidates":[{"content":{"parts":[{"text":"{\\"name_zh\\": \\"\\u5ba2\\u6237\\u89c4\\u5212\\", \\"desc_zh\\": \\"\\u5236\\u5b9a\\u5ba2\\u6237\\u7b56\\u7565\\"}"}]}}]}'
 
     import json as _json
-    with patch.object(preview_skill, "load_secret", return_value="secret-gemini-key"), \
+    empty_cfg = {"provider": "custom", "protocol": "openai", "base_url": "", "model": "", "api_key": "", "has_api_key": False, "timeout": 10}
+    with patch.object(preview_skill, "resolve_llm_config", return_value=empty_cfg), \
+         patch.object(preview_skill, "load_secret", return_value="secret-gemini-key"), \
          patch("urllib.request.urlopen", return_value=FakeResp()) as mock_open:
         zh_name, zh_desc = preview_skill.translate_skill_metadata("account-planning", "Build a point of view")
         assert zh_name == "客户规划"
@@ -106,7 +112,9 @@ def test_translate_skill_metadata_uses_gemini_when_key_set():
 
 
 def test_translate_skill_metadata_falls_back_without_key():
-    with patch.object(preview_skill, "load_secret", return_value=""), \
+    empty_cfg = {"provider": "custom", "protocol": "openai", "base_url": "", "model": "", "api_key": "", "has_api_key": False, "timeout": 10}
+    with patch.object(preview_skill, "resolve_llm_config", return_value=empty_cfg), \
+         patch.object(preview_skill, "load_secret", return_value=""), \
          patch.object(preview_skill, "translate_text", side_effect=lambda t, *_a: f"fallback:{t}"):
         zh_name, zh_desc = preview_skill.translate_skill_metadata("sales-plays", "Front door")
         assert zh_name == "fallback:sales-plays"
@@ -147,8 +155,10 @@ def test_prefetch_translations_batches_group_in_single_gemini_request(tmp_path, 
         def read(self):
             return raw_api_resp
 
+    empty_cfg = {"provider": "custom", "protocol": "openai", "base_url": "", "model": "", "api_key": "", "has_api_key": False, "timeout": 10}
     with patch.object(preview_skill, "SKILLS_DIR", str(skills_dir)), \
          patch.object(preview_skill, "DATA_DIR", str(data_dir)), \
+         patch.object(preview_skill, "resolve_llm_config", return_value=empty_cfg), \
          patch.object(preview_skill, "load_secret", return_value="secret-gemini-key"), \
          patch.object(preview_skill, "load_user_translations", return_value={}), \
          patch.object(preview_skill, "atomic_save_json", side_effect=fake_save), \
